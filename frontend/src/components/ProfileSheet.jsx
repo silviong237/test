@@ -22,9 +22,14 @@ export const ProfileSheet = () => {
 
   const save = async () => {
     setSaving(true);
-    await axios.put(`${API}/profile`, profile);
-    setSaving(false);
-    toast.success("Profil enregistré, l'IA l'utilisera dès la prochaine question");
+    try {
+      await axios.put(`${API}/profile`, profile);
+      toast.success("Profil enregistré, l'IA l'utilisera dès la prochaine question");
+    } catch {
+      toast.error("Échec de l'enregistrement");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const reset = async () => {
@@ -42,7 +47,7 @@ export const ProfileSheet = () => {
       </SheetTrigger>
       <SheetContent side="right" className="profile-sheet w-full sm:max-w-2xl overflow-y-auto">
         <SheetHeader>
-          <SheetTitle className="font-display text-2xl">Ce que l'IA sait de toi</SheetTitle>
+          <SheetTitle className="font-display text-2xl text-white">Ce que l'IA sait de toi</SheetTitle>
         </SheetHeader>
         {profile && (
           <div className="mt-6 space-y-6">

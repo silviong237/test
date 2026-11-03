@@ -5,12 +5,12 @@ import logging
 import os
 import uuid
 from contextlib import suppress
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import List, Optional
+from typing import List
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, APIRouter, UploadFile, File, HTTPException
+from fastapi import FastAPI, APIRouter, UploadFile, File, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
@@ -128,7 +128,8 @@ async def answer(req: AnswerRequest):
     if not question:
         raise HTTPException(status_code=400, detail="Question vide")
     profile = await get_profile_doc()
-    recent = await db.exchanges.find({}, {"_id": 0}).sort("created_at", -1).limit(4).to_list(4)
+    since = (datetime.now(timezone.utc) - timedelta(minutes=45)).isoformat()
+    recent = await db.exchanges.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1).limit(4).to_list(4)
     history = "\n".join(f"Recruteur : {e['question']}\nSilvio : {e['answer']}" for e in reversed(recent))
     ctx = "\n".join(req.context[-3:])
     prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
@@ -160,7 +161,7 @@ async def answer(req: AnswerRequest):
 
 
 @api.get("/exchanges", response_model=List[Exchange])
-async def list_exchanges(limit: Optional[int] = 50):
+async def list_exchanges(limit: int = Query(50, ge=1, le=200)):
     docs = await db.exchanges.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return [Exchange(**d) for d in docs]
 

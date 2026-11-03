@@ -1,0 +1,41 @@
+{
+  "summary": "First run. Backend 12/12 pytest pass (profile GET/PUT/reset, SSE /api/answer w/ gpt-6-luna, exchanges persistence newest-first, save=false, /api/transcribe with real TTS-generated French wav -> 'Pouvez-vous vous présenter en quelques mots?', tiny file -> empty). Answers French, 4-6 sentences, ~100 words, no markdown, technically correct (GBLUP, data leakage w/ temporal split by birth year). Frontend: manual question -> current-question + streamed answer-text, input cleared, history updates, history pick works, sliders work, listening-status 'En pause', profile sheet save/reset work. Clear-history verified with DELETE mocked via page.route (real bulk delete not executed to protect user data). Two UI design bugs found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/answer", "issue": "Pure technical definitions (e.g. 'Qu'est-ce que le GBLUP ?') answered impersonally ('Le GBLUP, c'est...') without first person - acceptable orally but differs from the 'first-person' spec; personal/method questions do use 'je'."},
+      {"endpoint": "/api/answer", "issue": "Prompt history uses the last 4 exchanges globally (all past sessions/practice questions), so an old practice session leaks into a new interview's context unless history is cleared."},
+      {"endpoint": "/api/exchanges", "issue": "limit query param unbounded / not validated (negative or huge values accepted)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HistoryPanel", "issue": "line-clamp-2 not applied: spans also have 'block' class which overrides display:-webkit-box, so full answers render (answer span 192px tall) making the history panel very long.", "selector": "[data-testid^='history-item-'] span", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ProfileSheet", "issues": ["SheetTitle 'Ce que l'IA sait de toi' has color rgb(10,10,10) on sheet bg rgb(27,26,23) - practically invisible. Set text color (e.g. text-white) on SheetTitle/profile-sheet."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_copilot_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix history line clamp: remove 'block' from spans in HistoryPanel.jsx (line-clamp sets its own display)",
+    "Fix ProfileSheet title contrast (dark text on dark bg)",
+    "Optional: add error handling in ProfileSheet save/reset (saving state stuck + no toast if PUT fails) and confirm dialog before clear-history (irreversible, one click wipes all)",
+    "Optional: tighten prompt so technical answers still sound first-person (e.g. 'Pour moi, le GBLUP...')"
+  ],
+  "critical_code_review_comments": [
+    "ProfileSheet.save has no try/catch: on failure 'Enregistrement...' stays forever, unhandled promise rejection.",
+    "clearHistory (Copilot.jsx) has no try/catch and no confirmation; DELETE /api/exchanges wipes all docs.",
+    "useTabListener: new AudioContext({sampleRate:16000}) + MediaStreamSource fails on Firefox (different sample-rate error); ScriptProcessorNode is deprecated (AudioWorklet preferred). Fine on Chrome/Edge.",
+    "HALLUCINATIONS filter includes 'merci à tous' which could drop a legitimate recruiter sentence.",
+    "/api/transcribe has no upper size limit on uploads."
+  ],
+  "updated_files": ["/app/backend/tests/test_copilot_api.py", "/app/backend/tests/fixtures/question_fr.wav"],
+  "success_rate": {"backend": "100%", "frontend": "90% (functional 100%, 2 design bugs)"},
+  "seed_data_creation": "None. 5 TEST_ exchanges created and deleted by id afterwards; 2 pre-existing exchanges untouched. Profile reset to defaults at end (no profile doc in DB, same as before testing).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run backend with `pytest /app/backend/tests -n 0` (serial, since profile tests change the profile used by answer tests). Fixture wav generated with OpenAITextToSpeech. Real DELETE /api/exchanges was intentionally not called; UI clear tested with route mock. History items testid is history-item-{id}. Screen-share capture not automatable.",
+  "test_credentials": "No auth in app; /app/memory/test_credentials.md is empty template (fine)."
+}

@@ -15,8 +15,8 @@ export const HistoryPanel = ({ items, onClear, onPick }) => (
       {items.map((e) => (
         <li key={e.id}>
           <button data-testid={`history-item-${e.id}`} className="history-item" onClick={() => onPick(e)}>
-            <span className="block text-amber-200/80 text-xs mb-1 line-clamp-2">{e.question}</span>
-            <span className="block text-white/60 text-xs line-clamp-2">{e.answer}</span>
+            <span className="text-amber-200/80 text-xs mb-1 line-clamp-2">{e.question}</span>
+            <span className="text-white/60 text-xs line-clamp-2">{e.answer}</span>
           </button>
         </li>
       ))}
