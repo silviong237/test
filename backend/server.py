@@ -111,7 +111,7 @@ async def transcribe(audio: UploadFile = File(...)):
     buf.name = audio.filename or "audio.wav"
     stt = OpenAISpeechToText(api_key=LLM_KEY)
     try:
-        res = await stt.transcribe(file=buf, model="whisper-1", response_format="json",
+        res = await stt.transcribe(file=buf, model="gpt-4o-transcribe", response_format="json",
                                    language="fr", prompt=STT_PROMPT, temperature=0.0)
     except Exception as e:
         logger.error("transcribe failed: %s", e)

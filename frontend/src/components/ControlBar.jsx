@@ -1,15 +1,22 @@
 import { Radio, Square } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 
-export const ControlBar = ({ listening, level, speaking, onStart, onStop, settings, setSettings }) => (
+export const ControlBar = ({ listening, level, speaking, onStart, onStop, settings, setSettings, source, setSource }) => (
   <div className="controls">
+    {!listening && (
+      <div className="seg" data-testid="source-toggle">
+        {[["tab", "Son Teams"], ["mic", "Micro"]].map(([v, l]) => (
+          <button key={v} data-testid={`source-${v}-btn`} className={source === v ? "seg-on" : ""} onClick={() => setSource(v)}>{l}</button>
+        ))}
+      </div>
+    )}
     {listening ? (
       <button data-testid="stop-listening-btn" className="stop-btn" onClick={onStop}>
         <Square size={16} /> Arrêter l'écoute
       </button>
     ) : (
       <button data-testid="start-listening-btn" className="primary-btn" onClick={onStart}>
-        <Radio size={16} /> Écouter Teams
+        <Radio size={16} /> Écouter
       </button>
     )}
     <div className="meter" data-testid="audio-level-meter">

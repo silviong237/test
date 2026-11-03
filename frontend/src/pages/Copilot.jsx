@@ -15,7 +15,9 @@ export default function Copilot() {
   const [transcribing, setTranscribing] = useState(false);
   const [typed, setTyped] = useState("");
   const [history, setHistory] = useState([]);
-  const [settings, setSettings] = useState({ threshold: 0.012, silenceMs: 1300 });
+  const [settings, setSettings] = useState({ threshold: 0.008, silenceMs: 1000 });
+  const [source, setSource] = useState("tab");
+  const lastAskRef = useRef({ q: "", at: 0 });
   const settingsRef = useRef(settings);
   const abortRef = useRef(null);
   const contextRef = useRef([]);
@@ -47,7 +49,13 @@ export default function Copilot() {
     setTranscribing(true);
     try {
       const text = await transcribe(blob);
-      if (text && text.split(/\s+/).length >= 2) ask(text);
+      if (!text || text.split(/\s+/).length < 2) return;
+      const last = lastAskRef.current;
+      // A fragment arriving right after the previous one is the same question, cut by a pause.
+      const merged = Date.now() - last.at < 5000 ? `${last.q} ${text}` : text;
+      if (merged !== text) contextRef.current = contextRef.current.slice(0, -1);
+      lastAskRef.current = { q: merged, at: Date.now() };
+      ask(merged);
     } catch {
       toast.error("Transcription échouée");
     } finally {
@@ -59,7 +67,7 @@ export default function Copilot() {
 
   const startListening = async () => {
     try {
-      await listener.start();
+      await listener.start(source);
       toast.success("Écoute activée");
     } catch (e) {
       toast.error(e.message === "NO_AUDIO"
@@ -96,6 +104,7 @@ export default function Copilot() {
       <ControlBar
         listening={listener.listening} level={listener.level} speaking={listener.speaking}
         onStart={startListening} onStop={listener.stop} settings={settings} setSettings={setSettings}
+        source={source} setSource={setSource}
       />
 
       <main className="stage">

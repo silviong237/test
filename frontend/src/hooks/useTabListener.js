@@ -22,12 +22,14 @@ export function useTabListener({ onUtterance, settingsRef }) {
     setLevel(0);
   }, []);
 
-  const start = useCallback(async () => {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      systemAudio: "include",
-    });
+  const start = useCallback(async (source = "tab") => {
+    const stream = source === "mic"
+      ? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      : await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          systemAudio: "include",
+        });
     if (!stream.getAudioTracks().length) {
       stream.getTracks().forEach((t) => t.stop());
       throw new Error("NO_AUDIO");
@@ -42,10 +44,16 @@ export function useTabListener({ onUtterance, settingsRef }) {
     proc.connect(mute);
     mute.connect(ctx.destination);
 
-    const st = { chunks: [], pre: [], active: false, silentMs: 0, voicedMs: 0 };
+    const st = { chunks: [], pre: [], active: false, silentMs: 0, voicedMs: 0, floor: 0.003 };
     const frameMs = (FRAME / RATE) * 1000;
     const flush = () => {
-      if (st.voicedMs > 500) onUtterance(encodeWav(st.chunks, RATE));
+      if (st.voicedMs > 400) {
+        let peak = 0;
+        for (const c of st.chunks) for (let i = 0; i < c.length; i++) peak = Math.max(peak, Math.abs(c[i]));
+        const gain = peak > 0 ? Math.min(12, 0.9 / peak) : 1;
+        if (gain > 1) st.chunks.forEach((c) => { for (let i = 0; i < c.length; i++) c[i] *= gain; });
+        onUtterance(encodeWav(st.chunks, RATE));
+      }
       Object.assign(st, { chunks: [], active: false, silentMs: 0, voicedMs: 0 });
       setSpeaking(false);
     };
@@ -57,10 +65,11 @@ export function useTabListener({ onUtterance, settingsRef }) {
       const rms = Math.sqrt(sum / data.length);
       setLevel(Math.min(1, rms * 12));
       const { threshold, silenceMs } = settingsRef.current;
-      const voiced = rms > threshold;
+      const voiced = rms > Math.max(threshold, Math.min(st.floor * 3, threshold * 2));
+      if (!voiced) st.floor = st.floor * 0.97 + rms * 0.03;
       if (!st.active) {
         st.pre.push(data);
-        if (st.pre.length > 4) st.pre.shift();
+        if (st.pre.length > 5) st.pre.shift();
         if (voiced) {
           st.active = true;
           st.chunks = [...st.pre];
