@@ -1,0 +1,190 @@
+import asyncio
+import io
+import json
+import logging
+import os
+import uuid
+from contextlib import suppress
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Optional
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, APIRouter, UploadFile, File, HTTPException
+from fastapi.responses import StreamingResponse
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+from pymongo import DESCENDING, IndexModel
+from starlette.middleware.cors import CORSMiddleware
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from emergentintegrations.llm.openai import OpenAISpeechToText
+
+from defaults import DEFAULT_CV, DEFAULT_OFFER, DEFAULT_NOTES, SYSTEM_TEMPLATE
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
+
+client = AsyncIOMotorClient(os.environ['MONGO_URL'])
+db = client[os.environ['DB_NAME']]
+LLM_KEY = os.environ['EMERGENT_LLM_KEY']
+
+INDEXES: dict[str, list[IndexModel]] = {
+    "exchanges": [IndexModel([("created_at", DESCENDING)], name="created_desc")],
+}
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+
+async def ensure_indexes() -> None:
+    for collection, models in INDEXES.items():
+        for model in models:
+            try:
+                await db[collection].create_indexes([model])
+            except Exception as exc:
+                logger.error("ensure_indexes(%s): %s", collection, exc)
+
+app = FastAPI()
+api = APIRouter(prefix="/api")
+
+STT_PROMPT = ("Entretien de stage. Prim'Holstein France, génomique, index génomiques, lactation, collatéraux, "
+              "génisse, PostgreSQL, SQL, Python, Pandas, machine learning, deep learning, ISEN, Société Générale, Atos, RAG, LLM.")
+HALLUCINATIONS = ("sous-titr", "amara", "merci d'avoir regardé", "abonnez-vous", "radio-canada", "merci à tous",
+                  "thanks for watching", "♪")
+
+
+class Profile(BaseModel):
+    cv: str
+    offer: str
+    notes: str
+
+
+class Exchange(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    question: str
+    answer: str
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class AnswerRequest(BaseModel):
+    question: str
+    context: List[str] = []
+    save: bool = True
+
+
+async def get_profile_doc() -> Profile:
+    doc = await db.profile.find_one({"_id": "default"})
+    if not doc:
+        return Profile(cv=DEFAULT_CV, offer=DEFAULT_OFFER, notes=DEFAULT_NOTES)
+    return Profile(cv=doc["cv"], offer=doc["offer"], notes=doc["notes"])
+
+
+@api.get("/")
+async def root():
+    return {"message": "Interview copilot ready"}
+
+
+@api.get("/profile", response_model=Profile)
+async def read_profile():
+    return await get_profile_doc()
+
+
+@api.put("/profile", response_model=Profile)
+async def update_profile(p: Profile):
+    await db.profile.update_one({"_id": "default"}, {"$set": p.model_dump()}, upsert=True)
+    return p
+
+
+@api.post("/profile/reset", response_model=Profile)
+async def reset_profile():
+    await db.profile.delete_one({"_id": "default"})
+    return await get_profile_doc()
+
+
+@api.post("/transcribe")
+async def transcribe(audio: UploadFile = File(...)):
+    data = await audio.read()
+    if len(data) < 2000:
+        return {"text": ""}
+    buf = io.BytesIO(data)
+    buf.name = audio.filename or "audio.wav"
+    stt = OpenAISpeechToText(api_key=LLM_KEY)
+    try:
+        res = await stt.transcribe(file=buf, model="whisper-1", response_format="json",
+                                   language="fr", prompt=STT_PROMPT, temperature=0.0)
+    except Exception as e:
+        logger.error("transcribe failed: %s", e)
+        raise HTTPException(status_code=502, detail="Transcription échouée")
+    text = (res.text or "").strip()
+    if not text or any(h in text.lower() for h in HALLUCINATIONS):
+        text = ""
+    return {"text": text}
+
+
+@api.post("/answer")
+async def answer(req: AnswerRequest):
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="Question vide")
+    profile = await get_profile_doc()
+    recent = await db.exchanges.find({}, {"_id": 0}).sort("created_at", -1).limit(4).to_list(4)
+    history = "\n".join(f"Recruteur : {e['question']}\nSilvio : {e['answer']}" for e in reversed(recent))
+    ctx = "\n".join(req.context[-3:])
+    prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
+              f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
+              f"Le recruteur dit maintenant : « {question} »\n\nRéponse orale de Silvio :")
+    chat = LlmChat(api_key=LLM_KEY, session_id=str(uuid.uuid4()),
+                   system_message=SYSTEM_TEMPLATE.format(**profile.model_dump())).with_model("openai", "gpt-6-luna")
+
+    async def gen():
+        full = ""
+        try:
+            async for ev in chat.stream_message(UserMessage(text=prompt)):
+                if isinstance(ev, TextDelta):
+                    full += ev.content
+                    yield f"data: {json.dumps({'delta': ev.content})}\n\n"
+                elif isinstance(ev, StreamDone):
+                    break
+        except Exception as e:
+            logger.error("answer failed: %s", e)
+            yield f"data: {json.dumps({'error': 'Génération échouée'})}\n\n"
+            return
+        final = full.strip()
+        if req.save and final and final not in ("—", "-"):
+            await db.exchanges.insert_one(Exchange(question=question, answer=final).model_dump())
+        yield f"data: {json.dumps({'done': True})}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@api.get("/exchanges", response_model=List[Exchange])
+async def list_exchanges(limit: Optional[int] = 50):
+    docs = await db.exchanges.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return [Exchange(**d) for d in docs]
+
+
+@api.delete("/exchanges")
+async def clear_exchanges():
+    await db.exchanges.delete_many({})
+    return {"ok": True}
+
+
+app.include_router(api)
+app.add_middleware(CORSMiddleware, allow_credentials=True,
+                   allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+@app.on_event("startup")
+async def startup():
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    app.state.index_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await app.state.index_task
+    client.close()
