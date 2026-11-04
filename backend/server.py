@@ -117,6 +117,8 @@ async def transcribe(audio: UploadFile = File(...)):
         logger.error("transcribe failed: %s", e)
         raise HTTPException(status_code=502, detail="Transcription échouée")
     text = (res.text or "").strip()
+    if "Entretien de stage" in text:
+        text = text.split("Entretien de stage")[0].strip()
     if not text or any(h in text.lower() for h in HALLUCINATIONS):
         text = ""
     return {"text": text}
