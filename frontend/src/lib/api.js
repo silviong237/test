@@ -2,11 +2,18 @@ import axios from "axios";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-export async function transcribe(blob) {
-  const fd = new FormData();
-  fd.append("audio", blob, "question.wav");
-  const { data } = await axios.post(`${API}/transcribe`, fd);
-  return data.text;
+export async function transcribe(blob, attempts = 3) {
+  for (let i = 1; ; i++) {
+    const fd = new FormData();
+    fd.append("audio", blob, "question.wav");
+    try {
+      const { data } = await axios.post(`${API}/transcribe`, fd, { timeout: 20000 });
+      return data.text;
+    } catch (e) {
+      if (i >= attempts) throw e;
+      await new Promise((r) => setTimeout(r, 400 * i));
+    }
+  }
 }
 
 export async function streamAnswer({ question, context, signal, onDelta }) {

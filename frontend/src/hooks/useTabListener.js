@@ -22,13 +22,17 @@ export function useTabListener({ onUtterance, settingsRef }) {
     setLevel(0);
   }, []);
 
-  const start = useCallback(async (source = "tab") => {
-    const stream = source === "mic"
-      ? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+  const start = useCallback(async (source = "tab", deviceId = "") => {
+    const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    const stream = source === "device"
+      ? await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { ...raw, deviceId: { exact: deviceId } } : raw })
       : await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: source === "system" ? { displaySurface: "monitor" } : { displaySurface: "browser" },
+          audio: raw,
           systemAudio: "include",
+          monitorTypeSurfaces: "include",
+          selfBrowserSurface: "exclude",
+          surfaceSwitching: "include",
         });
     if (!stream.getAudioTracks().length) {
       stream.getTracks().forEach((t) => t.stop());

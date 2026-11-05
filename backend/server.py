@@ -107,14 +107,18 @@ async def transcribe(audio: UploadFile = File(...)):
     data = await audio.read()
     if len(data) < 2000:
         return {"text": ""}
-    buf = io.BytesIO(data)
-    buf.name = audio.filename or "audio.wav"
     stt = OpenAISpeechToText(api_key=LLM_KEY)
-    try:
-        res = await stt.transcribe(file=buf, model="gpt-4o-transcribe", response_format="json",
-                                   language="fr", prompt=STT_PROMPT, temperature=0.0)
-    except Exception as e:
-        logger.error("transcribe failed: %s", e)
+    res = None
+    for model in ("gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"):
+        buf = io.BytesIO(data)
+        buf.name = audio.filename or "audio.wav"
+        try:
+            res = await stt.transcribe(file=buf, model=model, response_format="json",
+                                       language="fr", prompt=STT_PROMPT, temperature=0.0)
+            break
+        except Exception as e:
+            logger.error("transcribe failed with %s: %s", model, e)
+    if res is None:
         raise HTTPException(status_code=502, detail="Transcription échouée")
     text = (res.text or "").strip()
     if "Entretien de stage" in text:

@@ -1,15 +1,23 @@
 import { Radio, Square } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { DeviceSelect } from "@/components/DeviceSelect";
 
-export const ControlBar = ({ listening, level, speaking, onStart, onStop, settings, setSettings, source, setSource }) => (
+const SOURCES = [
+  ["system", "Tout l'ordinateur"],
+  ["tab", "Un onglet"],
+  ["device", "Micro / périphérique"],
+];
+
+export const ControlBar = ({ listening, level, speaking, onStart, onStop, settings, setSettings, source, setSource, deviceId, setDeviceId }) => (
   <div className="controls">
     {!listening && (
       <div className="seg" data-testid="source-toggle">
-        {[["tab", "Son Teams"], ["mic", "Micro"]].map(([v, l]) => (
+        {SOURCES.map(([v, l]) => (
           <button key={v} data-testid={`source-${v}-btn`} className={source === v ? "seg-on" : ""} onClick={() => setSource(v)}>{l}</button>
         ))}
       </div>
     )}
+    {!listening && source === "device" && <DeviceSelect value={deviceId} onChange={setDeviceId} />}
     {listening ? (
       <button data-testid="stop-listening-btn" className="stop-btn" onClick={onStop}>
         <Square size={16} /> Arrêter l'écoute

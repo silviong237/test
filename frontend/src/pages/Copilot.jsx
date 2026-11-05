@@ -8,6 +8,12 @@ import { ControlBar } from "@/components/ControlBar";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { ProfileSheet } from "@/components/ProfileSheet";
 
+const SOURCE_HINTS = {
+  system: "Capte le son de toutes les applis (Teams, Zoom, Meet...). Dans la fenêtre de partage, choisis « Écran entier » et coche « Partager aussi l'audio du système ». Fonctionne sur Windows avec Chrome ou Edge.",
+  tab: "Capte le son d'un seul onglet du navigateur (Teams web, Meet...). Coche « Partager aussi l'audio de l'onglet ».",
+  device: "Écoute un micro ou un périphérique d'entrée : « Mixage stéréo », VB-CABLE (Windows) ou BlackHole (Mac) pour récupérer le son d'une appli.",
+};
+
 export default function Copilot() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -16,7 +22,8 @@ export default function Copilot() {
   const [typed, setTyped] = useState("");
   const [history, setHistory] = useState([]);
   const [settings, setSettings] = useState({ threshold: 0.008, silenceMs: 1000 });
-  const [source, setSource] = useState("tab");
+  const [source, setSource] = useState("system");
+  const [deviceId, setDeviceId] = useState("");
   const lastAskRef = useRef({ q: "", at: 0 });
   const settingsRef = useRef(settings);
   const abortRef = useRef(null);
@@ -56,8 +63,9 @@ export default function Copilot() {
       if (merged !== text) contextRef.current = contextRef.current.slice(0, -1);
       lastAskRef.current = { q: merged, at: Date.now() };
       ask(merged);
-    } catch {
-      toast.error("Transcription échouée");
+    } catch (e) {
+      toast.error("Transcription échouée, réessaie de reposer la question", { id: "stt-error" });
+      console.error("transcribe", e?.response?.status, e?.message);
     } finally {
       setTranscribing(false);
     }
@@ -67,12 +75,15 @@ export default function Copilot() {
 
   const startListening = async () => {
     try {
-      await listener.start(source);
+      await listener.start(source, deviceId);
       toast.success("Écoute activée");
     } catch (e) {
-      toast.error(e.message === "NO_AUDIO"
-        ? "Aucun son partagé : coche « Partager l'audio » dans la fenêtre de partage"
-        : "Partage annulé");
+      const msg = e.message === "NO_AUDIO"
+        ? source === "system"
+          ? "Aucun son partagé : choisis « Écran entier » et coche « Partager aussi l'audio du système »"
+          : "Aucun son partagé : coche « Partager l'audio » dans la fenêtre de partage"
+        : e.name === "NotAllowedError" ? "Partage annulé ou refusé" : "Impossible de démarrer l'écoute";
+      toast.error(msg);
     }
   };
 
@@ -104,8 +115,11 @@ export default function Copilot() {
       <ControlBar
         listening={listener.listening} level={listener.level} speaking={listener.speaking}
         onStart={startListening} onStop={listener.stop} settings={settings} setSettings={setSettings}
-        source={source} setSource={setSource}
+        source={source} setSource={setSource} deviceId={deviceId} setDeviceId={setDeviceId}
       />
+      {!listener.listening && (
+        <p className="source-hint" data-testid="source-hint">{SOURCE_HINTS[source]}</p>
+      )}
 
       <main className="stage">
         <section className="prompter">
