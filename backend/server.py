@@ -113,8 +113,8 @@ async def transcribe(audio: UploadFile = File(...)):
         buf = io.BytesIO(data)
         buf.name = audio.filename or "audio.wav"
         try:
-            res = await stt.transcribe(file=buf, model=model, response_format="json",
-                                       language="fr", prompt=STT_PROMPT, temperature=0.0)
+            res = await asyncio.wait_for(stt.transcribe(file=buf, model=model, response_format="json",
+                                                        language="fr", prompt=STT_PROMPT, temperature=0.0), timeout=8)
             break
         except Exception as e:
             logger.error("transcribe failed with %s: %s", model, e)

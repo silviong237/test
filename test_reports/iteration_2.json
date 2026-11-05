@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 2: tested the STT fallback and retry fix, plus the audio source selector. Backend: 11/11 pytest pass. /api/transcribe returned the French fixture text 'Pouvez-vous vous présenter en quelques mots?' on 10 sequential calls and 5 concurrent calls, all 200. The backend log has no 'transcribe failed' entries, so the first model (gpt-4o-transcribe) answered every call and the fallback models were never used. A tiny file returns empty text; a missing field returns 422. Frontend, tested in Playwright with a fake getUserMedia/getDisplayMedia (an oscillator played in bursts): (a) /api/transcribe mocked to fail twice then succeed → 3 calls, no error toast, question shown, mocked answer streamed. (b) STT always failing on 2 utterances → 6 calls (3 per utterance), never more than one 'Transcription échouée' toast at a time, so the stt-error id works. (c) System mode calls getDisplayMedia with video.displaySurface=monitor, systemAudio=include, monitorTypeSurfaces=include, selfBrowserSurface=exclude. Device mode with the default device calls getUserMedia with raw constraints and no deviceId. (d) Source toggle: system is selected by default; tab and device buttons work; source-hint text differs for each of the 3 sources and is hidden while listening. Device mode showed audio-device-select (headless Chrome has labelled fake devices). Start, then stop, works and status goes back to 'En pause'. Regression with the real LLM: manual question streams the answer, the input clears, the new item is first in history, and the profile sheet opens with the Eiffage profile. The sheet title contrast bug from iteration 1 is fixed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/transcribe", "issue": "Any exception (including invalid or corrupt audio) runs all 3 models one after another. Total time can go past the frontend's 20s axios timeout. The client then aborts and retries while the backend is still working, so load piles up."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Listening + retries", "issue": "Utterances are transcribed in parallel with no ordering. With up to 3x20s retries, an older utterance can finish after a newer one, call ask() and abort the newer answer, so a stale question is shown. Consider a sequence counter: drop results older than the last asked one.", "affected_selectors": ["current-question", "answer-text"]}
+    ],
+    "design_issues": [
+      {"screen": "Copilot", "issues": ["The answer placeholder still says 'partage l'onglet Teams avec l'audio', but the default source is now the whole computer. Update the wording.", "The history header shows 'HISTORIQUE · 50' (the fetch limit), but the DB holds 75 exchanges, so the count is misleading."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_copilot_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: ignore out-of-order transcription results (sequence id) so a late retry doesn't override a newer question",
+    "Optional: don't retry on 4xx in api.js transcribe(); retry only on network errors, 5xx and timeouts",
+    "Optional: add try/catch in DeviceSelect.authorize (permission denied is currently an unhandled rejection with no toast)",
+    "Optional: listen to navigator.mediaDevices 'devicechange' in DeviceSelect so a newly plugged VB-CABLE or headset shows up",
+    "Update the placeholder text to match the 'Tout l'ordinateur' default"
+  ],
+  "critical_code_review_comments": [
+    "api.js transcribe retries every error, including 422/400 responses that cannot succeed on retry.",
+    "Backend fallback runs up to 3 models one after another with no per-call timeout (could use asyncio.wait_for of about 15s per model to stay under the client's 20s).",
+    "useTabListener system mode: system audio from 'Écran entier' only works on Windows and ChromeOS in Chrome/Edge. The hint says so; on macOS NO_AUDIO is raised and the right toast appears.",
+    "Video track is only disabled, not stopped, so screen capture keeps running for the whole session (needed in some browsers to keep audio alive; acceptable).",
+    "clearHistory still has no confirmation or try/catch (carried over from iteration 1)."
+  ],
+  "updated_files": ["/app/backend/tests/test_copilot_api.py (rewritten: removed the profile PUT/reset test, which would have wiped the user's Eiffage profile; answer tests use save=false; added 10 sequential + 5 concurrent transcribe tests)"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% functional; 2 minor copy/design notes"},
+  "seed_data_creation": "None. 1 TEST_ exchange was created by the UI regression test and deleted by id (b7b89605-...). The user's profile and the other 75 exchanges were not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `pytest /app/backend/tests -n 0`. The profile holds real user data (Eiffage): never PUT or reset it. The frontend audio pipeline can be tested end to end by overriding navigator.mediaDevices.getUserMedia/getDisplayMedia in add_init_script with an AudioContext oscillator + MediaStreamDestination, gain bursts of about 1.6s, and page.route mocks for /api/transcribe and /api/answer. The manual question in the UI saves to the DB (the frontend does not send save:false), so delete it by id afterwards.",
+  "test_credentials": "No auth in the app."
+}

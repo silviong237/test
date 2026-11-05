@@ -10,7 +10,8 @@ export async function transcribe(blob, attempts = 3) {
       const { data } = await axios.post(`${API}/transcribe`, fd, { timeout: 20000 });
       return data.text;
     } catch (e) {
-      if (i >= attempts) throw e;
+      const status = e?.response?.status;
+      if (i >= attempts || (status >= 400 && status < 500)) throw e;
       await new Promise((r) => setTimeout(r, 400 * i));
     }
   }

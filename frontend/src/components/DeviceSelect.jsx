@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 // Lists audio inputs (mic, "Mixage stéréo", virtual cables like VB-CABLE / BlackHole).
 export const DeviceSelect = ({ value, onChange }) => {
@@ -11,12 +12,20 @@ export const DeviceSelect = ({ value, onChange }) => {
   }, []);
 
   const authorize = async () => {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-    s.getTracks().forEach((t) => t.stop());
-    load();
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach((t) => t.stop());
+      load();
+    } catch {
+      toast.error("Accès aux périphériques refusé");
+    }
   };
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    navigator.mediaDevices.addEventListener("devicechange", load);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", load);
+  }, [load]);
 
   const hasLabels = devices.some((d) => d.label);
   if (!hasLabels) {

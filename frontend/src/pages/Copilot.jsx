@@ -25,6 +25,8 @@ export default function Copilot() {
   const [source, setSource] = useState("system");
   const [deviceId, setDeviceId] = useState("");
   const lastAskRef = useRef({ q: "", at: 0 });
+  const seqRef = useRef(0);
+  const lastSeqRef = useRef(0);
   const settingsRef = useRef(settings);
   const abortRef = useRef(null);
   const contextRef = useRef([]);
@@ -53,9 +55,12 @@ export default function Copilot() {
   }, []);
 
   const onUtterance = useCallback(async (blob) => {
+    const seq = ++seqRef.current;
     setTranscribing(true);
     try {
       const text = await transcribe(blob);
+      if (seq < lastSeqRef.current) return;
+      lastSeqRef.current = seq;
       if (!text || text.split(/\s+/).length < 2) return;
       const last = lastAskRef.current;
       // A fragment arriving right after the previous one is the same question, cut by a pause.
@@ -129,7 +134,7 @@ export default function Copilot() {
           </div>
           <div data-testid="answer-text" className={`answer ${busy ? "is-streaming" : ""}`}>
             {silent ? <span className="text-white/30 text-2xl">Pas une question — j'attends la suite.</span>
-              : answer || (!busy && <span className="placeholder">Lance l'écoute, partage l'onglet Teams avec l'audio, et la réponse apparaîtra ici en quelques secondes.</span>)}
+              : answer || (!busy && <span className="placeholder">Lance l'écoute, partage ton écran ou ton onglet avec l'audio, et la réponse apparaîtra ici en quelques secondes.</span>)}
             {busy && <span className="caret" />}
           </div>
           <form onSubmit={submitTyped} className="typed-form">
