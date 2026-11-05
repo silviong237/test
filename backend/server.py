@@ -48,8 +48,8 @@ async def ensure_indexes() -> None:
 app = FastAPI()
 api = APIRouter(prefix="/api")
 
-STT_PROMPT = ("Entretien de stage. Prim'Holstein France, génomique, index génomiques, lactation, collatéraux, "
-              "génisse, PostgreSQL, SQL, Python, Pandas, machine learning, deep learning, ISEN, Société Générale, Atos, RAG, LLM.")
+STT_PROMPT = ("Entretien de stage. Eiffage Génie Civil, RH, SIRH, PoC, IA générative, LLM, RAG, "
+              "BTP, Vélizy, Python, SQL, Power BI, LangChain, FastAPI, ISEN, Société Générale, Atos.")
 HALLUCINATIONS = ("sous-titr", "amara", "merci d'avoir regardé", "abonnez-vous", "radio-canada", "merci à tous",
                   "thanks for watching", "♪")
 

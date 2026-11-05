@@ -95,7 +95,7 @@ export default function Copilot() {
     <div className="app-shell">
       <header className="topbar">
         <div>
-          <span className="mono-label">Souffleur · entretien Prim'Holstein France</span>
+          <span className="mono-label">Souffleur · entretien Eiffage Génie Civil · IA & SIRH</span>
           <h1 className="font-display text-3xl sm:text-4xl mt-1">Silvio, respire. Lis.</h1>
         </div>
         <ProfileSheet />

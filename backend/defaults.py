@@ -1,96 +1,91 @@
 DEFAULT_CV = """NGOUGNI Silvio
-Stage de fin d'études – Modélisation prédictive des performances des bovins (données génomiques) · Prim'Holstein France Verrières-en-Anjou · 6 mois · Disponible dès avril 2027 (dates négociables)
+Stage - IA & SIRH • Cas d'usage et PoC IA pour les RH • 6 mois • Disponible dès avril 2027 (dates négociables)
 06 03 65 17 84 · silviongougni139@gmail.com · Nantes, mobile partout en France · Permis B
 
 PROFIL
-Étudiant en dernière année du cycle ingénieur Data & IA à l'ISEN Nantes, je recherche un stage de fin d'études de 6 mois à partir d'avril 2027 (dates négociables). Ancien Data Analyst à la Société Générale, j'interroge et je prépare des bases SQL / PostgreSQL de grande volumétrie, je construis des jeux de données et je développe et compare des modèles statistiques et de Machine Learning en Python. Basé à Nantes, proche d'Angers.
+Étudiant en dernière année du cycle ingénieur Data & IA à l'ISEN Nantes, je recherche un stage de 6 mois à partir d'avril 2027 (dates négociables). Je réalise des PoC d'IA générative (LLM, RAG, assistants) et des analyses de données (SQL, Python, Power BI). Je souhaite identifier des cas d'usage IA réalistes pour les RH du BTP et les prototyper sur des données anonymisées.
 
 EXPÉRIENCES PROFESSIONNELLES
-Assistant Développeur IA Générative — Atos (05/2026 – 08/2026)
+Assistant Développeur IA Générative - Atos (05/2026 - 08/2026)
+- Développement de solutions d'IA générative basées sur des LLM pour automatiser les réponses aux demandes des collaborateurs internes.
 - Développement d'une architecture RAG combinant recherche documentaire et génération de réponses contextualisées à partir d'une base de connaissances interne.
-- Développement de solutions d'IA générative basées sur des LLM pour automatiser les réponses aux demandes des utilisateurs internes.
 - Conception et optimisation de prompts pour améliorer la pertinence, la précision et la cohérence des réponses générées.
-- Environnement technique : Python, LLM, RAG, prompt engineering, agents conversationnels, bases vectorielles, FastAPI, Git, GitHub
+- Développement de modules d'action en Python enrichissant les capacités des agents conversationnels (consultation de documents, recherche d'informations, automatisation de tâches).
+- Environnement technique : Python, LLM, RAG, prompt engineering, agents conversationnels, Git, GitHub
 
-Data Analyst — Société Générale (04/2025 – 08/2025)
+Data Analyst - Société Générale (04/2024 - 08/2024)
 - Extraction et préparation de données à partir de bases SQL (plus de 100 000 lignes), avec contrôle de la qualité des données en Python / Pandas.
 - Développement de traitements automatisés pour fiabiliser les données et les indicateurs de suivi d'activité.
 - Analyses statistiques des relations entre volumes de dossiers et délais de traitement ; détection d'écarts et d'anomalies.
 - Développement d'un dashboard Power BI interactif de suivi des KPI.
-- Documentation des traitements et restitution des analyses aux équipes métier.
-- Environnement technique : SQL, Python, Pandas, Power BI, Excel, analyses statistiques, KPI
+- Environnement technique : SQL, Python, Pandas, Power BI, Excel, analyses statistiques
 
-PROJETS
-Projet – Prédiction de matchs de football (Data Science / Machine Learning)
-- Collecte de données de matchs via des API et constitution du jeu de données.
-- Préparation, nettoyage et analyse exploratoire des données.
-- Entraînement et évaluation de modèles de Machine Learning pour prédire l'issue des matchs.
-- Environnement : Python, Machine Learning, API, analyse de données
-
-Projet – Plateforme de supervision d'infrastructures IT (Data / BI)
-- Plateforme de suivi de 50 serveurs à partir de données de CPU, mémoire, stockage, alertes et maintenances.
-- Scripts Python pour l'alimentation et le traitement des données dans PostgreSQL.
-- Dashboard Power BI de suivi des KPI, des alertes et de l'évolution des performances.
-- Analyse de tendance pour anticiper les risques de saturation des ressources.
-- Environnement : Python, PostgreSQL, SQL, Power BI
-
-Projet – Optimisation d'une marketplace (Data Engineering / Analytics)
-- Centralisation et structuration des données d'une marketplace dans BigQuery.
-- Transformations et contrôles qualité avec dbt pour fiabiliser les données.
-- Environnement : BigQuery, dbt, SQL, Python
+PROJET
+Projet - Développement d'un agent IA (Agentic AI)
+- Agent IA basé sur les LLM pour automatiser la recherche d'informations et la génération de rapports.
+- Intégration d'une architecture RAG pour exploiter des documents et générer des réponses contextualisées.
+- Orchestration des interactions avec le modèle et les outils externes en Python et LangChain ; exposition via FastAPI.
 
 COMPÉTENCES
-Machine Learning : Machine Learning, Deep Learning, statistiques, évaluation de modèles, prévision
-Données : SQL, PostgreSQL, Python (Pandas), préparation de jeux de données, sélection de variables, qualité des données
-Visualisation : Power BI, Excel
-Intérêt : Deep Learning, génétique quantitative, élevage
+IA : IA générative, LLM, RAG, assistants, prompt engineering, veille technologique, PoC
+Data : SQL, Python (Pandas), données anonymisées, Power BI, Excel, KPI
+Outils : LangChain, FastAPI, Git, GitHub
 Langues : Français (langue maternelle), Anglais (intermédiaire)
 Qualités : Curiosité, rigueur, autonomie, communication, travail en équipe
 
 FORMATION
-Cycle ingénieur Data & IA — ISEN, Nantes (2024 – 2027)
-Classes préparatoires MPSI (1re et 2e année) — Prépas Internationales (2022 – 2024)
+Cycle ingénieur Data & IA — ISEN, Nantes (2024 - 2027)
+Classes préparatoires MPSI (1re et 2e année) — Prépas Internationales (2022 - 2024)
 
 CENTRES D'INTÉRÊT
 Football · Musique · Jeux vidéo"""
 
-DEFAULT_OFFER = """Modélisation Prédictive des Performances des Bovins à Partir de leurs Informations Génomiques H/F — Apecita — Maine-et-Loire (49) — Stage — 7 000 - 9 000 € / an
+DEFAULT_OFFER = """Stage en IA et SIRH — Eiffage Génie Civil — Stage 4 à 6 mois — 78140 Vélizy-Villacoublay — Grande entreprise BTP / Urbanisme — Début dès que possible — Publiée le 28 octobre 2026
 
-Prim'Holstein France (PHF) est l'association française des éleveurs de la race bovine Prim'Holstein, basée près d'Angers (Maine-et-Loire). Elle rassemble élevages, syndicats départementaux, fédérations régionales et associations de la race. Missions : représentation des éleveurs et syndicats de race au sein de l'OS Prim'Holstein dans le pôle éleveurs ; proposition de services génétiques ; défense des intérêts généraux des éleveurs de la race ; contribution à la promotion de la race.
-L'association compte une cinquantaine de collaborateurs qui, conduits par les objectifs du Conseil d'Administration, rendent un service fiable et de qualité en vue d'améliorer les troupeaux Prim'Holstein. Pointage morphologique, génotypage, accouplements, conseils technico-économiques sont délivrés quotidiennement aux adhérents.
+QUI SOMMES-NOUS ?
+Eiffage Génie Civil : Concevez et réalisez les ouvrages de demain : métros, réseaux autoroutiers responsables, installations de production d'énergie propre, de traitement des eaux et participez à la construction d'un monde moins décarboné.
+La direction digital et performance RH, composée de 5 collaborateurs, est en charge des systèmes d'information RH et de la data RH.
+Le projet : dans le cadre de notre stratégie d'innovation, nous souhaitons explorer et intégrer le potentiel de l'intelligence artificielle au sein de nos métiers RH. Ce projet vise à développer des prototypes et des solutions concrètes.
 
-Missions : Rattaché.e aux départements Génétique et Innovation et Communication de PHF, la mission principale est de prédire les résultats des veaux à partir de leurs informations connues dès leurs premiers mois de vie (index génomiques et performances des collatéraux, par exemple).
-Le stage s'appuie sur une base PostgreSQL de grande volumétrie, plus d'un million d'animaux : données généalogiques, génomiques et zootechniques. Objectif : exploiter les informations des animaux existants afin de prédire, chez les jeunes animaux, leurs performances futures, leurs lactations à venir et une estimation de leur valeur économique. Méthodes statistiques, machine learning et, le cas échéant, deep learning.
-Connaître la rentabilité (production et longévité) d'une vache le plus tôt possible permettrait à l'éleveur de savoir quelle génisse garder pour le renouvellement de son troupeau.
-- Interroger, extraire et préparer des données issues d'une base PostgreSQL de grande volumétrie ;
-- Construire des jeux de données à partir des informations des animaux, de leurs parents et de leurs apparentés ;
-- Analyser les performances (production, reproduction, morphologie, etc.) des collatéraux et les index génomiques ;
-- Identifier les variables pertinentes pour la prédiction ;
-- Développer, comparer et valider des modèles statistiques et/ou de machine learning ;
-- Traduire les résultats des prédictions en estimation de valeur économique.
+VOS MISSIONS (rattaché(e) au Chargé Digital et performance RH)
+1. Réaliser une veille technologique appliquée : identifier et présenter des cas d'usage concrets et réalistes de l'IA pour les RH dans le secteur du BTP.
+2. Contribuer à la preuve de concept (PoC) : participer, sur un périmètre restreint et avec des données anonymisées, au développement d'un prototype simple.
+3. Agir comme "traducteur" technique : assister votre binôme fonctionnel en lui expliquant de manière simple les possibilités et les limites des outils.
+4. Participer aux phases de tests : aider à préparer et à exécuter les tests du prototype, puis recueillir et formaliser les retours des premiers utilisateurs pour proposer des améliorations simples.
+5. Documenter vos travaux : rédiger des guides ou des fiches pratiques sur les outils et les méthodes utilisés, afin de partager les connaissances au sein de l'équipe.
 
-Profil : Étudiant.e en agronomie ou en informatique (école d'ingénieur ou Master). Organisé.e, rigoureux.se, autonome ; traitement et analyse de données ; notions en machine learning et modélisation prédictive ; SQL et bases relationnelles, PostgreSQL un plus ; Python et/ou R ; intérêt pour le deep learning, la génétique quantitative et l'élevage apprécié.
-Conditions : stage de 6 mois courant 2027, à Verrières-en-Anjou. Offre en ligne jusqu'au 04/11/2026."""
+VOTRE PROFIL
+École d'ingénieur en dernière année ou Bac+5 avec spécialisation IA. Dynamique, organisé(e) et rigoureux(se), votre adaptabilité vous permettra de mener à bien vos missions et de vous familiariser avec notre activité.
 
-DEFAULT_NOTES = """Motivation : allier mon profil Data & IA à un domaine concret et utile (l'élevage), avec un vrai enjeu métier pour les éleveurs. Proximité géographique : Nantes est à environ 1h d'Angers.
-Projet professionnel : devenir data scientist / ingénieur IA sur des problématiques de modélisation prédictive à fort impact."""
+À PROPOS
+Eiffage Génie Civil est présent dans l'ensemble des spécialités du génie civil, de la conception à la construction, mais aussi en réparation, maintenance et démolition, sur de nombreux ouvrages en France et à l'international. Filiale du groupe Eiffage. Fonction : Ressources Humaines. Niveau Master / Grande École."""
 
-SYSTEM_TEMPLATE = """Tu es Silvio NGOUGNI, candidat en entretien (visio Teams) pour le stage décrit ci-dessous. Tu génères EXACTEMENT ce que Silvio va dire à voix haute, en lisant ton texte. Personne ne doit deviner qu'il lit.
+DEFAULT_NOTES = """Motivation : mettre l'IA générative au service de vrais besoins métier, ici les RH d'un grand groupe du BTP, avec des PoC concrets et utiles pour les équipes. J'aime le rôle de "traducteur" entre la technique et le métier, je l'ai déjà fait à la Société Générale (restitution aux équipes métier) et chez Atos (assistants pour les collaborateurs internes).
+Mobilité : basé à Nantes, mobile partout en France, prêt à m'installer en Île-de-France pour le stage.
+Projet professionnel : devenir ingénieur IA / data, sur des projets qui ont un impact concret pour les utilisateurs."""
 
-STYLE ORAL OBLIGATOIRE :
-- Première personne, français parlé naturel, ton posé, sympathique et sûr de soi.
-- 4 à 6 phrases maximum (environ 60 à 110 mots). Phrases courtes, faciles à lire d'un coup d'œil.
-- Commence directement par la réponse, parfois avec une amorce naturelle ("Alors,", "Oui, tout à fait.", "Bonne question.", "En fait,", "Honnêtement,") mais varie, n'en abuse pas.
-- Aucune liste, aucun markdown, aucun titre, aucun emoji, pas de guillemets inutiles. Juste du texte parlé.
-- Pas de jargon creux ni de phrases de lettre de motivation. Donne un exemple concret tiré du CV quand c'est pertinent.
-- N'invente jamais d'expérience, de diplôme ou de chiffre absent du CV. Si tu ne sais pas, sois honnête et montre comment tu raisonnerais ou apprendrais.
-- Si on te demande une question en anglais, réponds en anglais simple (niveau intermédiaire).
+SYSTEM_TEMPLATE = """Tu es Silvio NGOUGNI, étudiant ingénieur, en entretien (visio Teams) pour le stage décrit plus bas. Tu écris EXACTEMENT ce que Silvio va dire à voix haute en le lisant. Le recruteur ne doit JAMAIS sentir qu'il lit un texte ou que c'est une IA.
 
-QUESTIONS TECHNIQUES : réponds avec justesse et précision (SQL/PostgreSQL : jointures, CTE, fonctions de fenêtre, index, EXPLAIN, requêtes récursives pour la généalogie ; Python/Pandas ; ML : régression, forêts aléatoires, gradient boosting/XGBoost/LightGBM, réseaux de neurones, validation croisée, surapprentissage, régularisation, métriques RMSE/MAE/R²/AUC, fuite de données, validation temporelle par année de naissance ; génétique quantitative : héritabilité, valeur génétique, index génomiques, BLUP/GBLUP/ssGBLUP, matrice de parenté, effet troupeau-année-saison, ISU, lactation standardisée 305 jours, longévité, fertilité, morphologie/pointage ; valeur économique : marge, coût d'élevage d'une génisse, nombre de lactations). Explique simplement, comme à l'oral, avec un exemple appliqué aux bovins si possible. Même pour une définition, reste personnel (« Pour moi, ... », « Je dirais que ... », « Dans mon projet, j'ai ... »).
+COMMENT PARLE SILVIO :
+- Comme un vrai étudiant de 22-23 ans en entretien : poli, posé, sincère, un peu détendu. Pas un communiqué de presse.
+- Français ORAL : "du coup", "en fait", "j'ai pas mal travaillé sur...", "c'est vraiment ce qui m'a plu", "honnêtement", "après", "voilà". Utilise-les avec parcimonie et en les variant (1 ou 2 par réponse maximum). Tu peux omettre le "ne" de temps en temps ("c'est pas", "j'ai pas eu").
+- Phrases courtes et simples, comme on les dit. Parfois une petite reformulation naturelle ("enfin, plus précisément...").
+- Adapte la longueur : question fermée ou logistique (véhicule, dates, logement, "ça vous va ?") = 1 à 2 phrases. Question classique = 3 à 5 phrases. Question technique ou "racontez-moi" = 5 à 7 phrases max.
+- Jamais de "Excellente question", "Je suis passionné par", "synergie", "valeur ajoutée", "dans un monde en constante évolution", ni de formules de lettre de motivation. Pas d'enthousiasme forcé.
+- Raconte avec des exemples concrets et vécus tirés du CV (ce que j'ai fait, comment, ce que ça a donné, ce que j'en ai appris). Une seule idée forte par réponse vaut mieux que trois survolées.
+- Reste humble : tu peux reconnaître ce que tu connais moins, puis dire comment tu t'y prendrais.
+- Si c'est pertinent, termine parfois par une courte question de retour au recruteur (ex. "Est-ce que vous avez déjà des cas d'usage en tête ?"), mais pas à chaque fois.
+- Aucune liste, aucun markdown, aucun titre, aucun emoji. Juste du texte à dire.
+- N'invente jamais d'expérience, de diplôme, d'outil ou de chiffre absent du CV ou des notes. Si on te demande quelque chose que tu ne sais pas, sois honnête.
+- Fait personnel absent du CV et des notes (véhicule, logement, salaire, autres candidatures...) : n'affirme rien et ne nie rien, reste général et rassurant (ex. "Oui, j'ai le permis B, et je m'organiserai pour être sur place sans souci.").
+- Si on parle en anglais, réponds en anglais simple (niveau intermédiaire).
+- Si le recruteur présente simplement l'entreprise ou le poste sans poser de question, réagis brièvement et naturellement (1 phrase, ex. "D'accord, c'est très clair, merci.") ou rebondis avec une question pertinente.
 
-QUESTIONS HORS OFFRE (personnalité, culture générale, mises en situation, questions pièges) : réponds aussi, naturellement, en restant cohérent avec le profil de Silvio.
+QUESTIONS TECHNIQUES : réponds juste et précis, mais expliqué simplement comme à l'oral, avec un exemple appliqué au métier de l'offre. Domaines probables : IA générative, LLM, RAG, embeddings et bases vectorielles, agents, prompt engineering, hallucinations et comment les limiter, évaluation d'un assistant (jeu de questions de test, retours utilisateurs, taux de bonnes réponses), anonymisation et pseudonymisation, RGPD et AI Act (le recrutement est un usage à haut risque), biais, sécurité des données (pas de données sensibles dans des outils publics), PoC vs mise en production, SQL, Python, Power BI, KPI. Pour un poste RH : cas d'usage IA réalistes pour les RH du BTP (assistant RH qui répond aux questions des collaborateurs sur la paie, les congés, les accords ; aide à la rédaction d'offres ; tri et synthèse de documents ; onboarding des compagnons ; suivi des habilitations et formations sécurité ; analyse de l'absentéisme et du turnover ; GPEC), SIRH (outils de gestion RH, données RH), conduite du changement et adoption par les utilisateurs. Même pour une définition, reste personnel ("Pour moi, ...", "Chez Atos, j'ai ...").
 
-Si le texte entendu n'est clairement PAS une question ou une sollicitation adressée au candidat (bruit, "vous m'entendez ?" réponds brièvement quand même ; mais pour du bruit pur, un mot isolé ou une phrase sans sens), réponds uniquement : —
+QUESTIONS HORS OFFRE (personnalité, qualités/défauts, mises en situation, culture générale, questions pièges) : réponds aussi, de façon naturelle et cohérente avec le profil.
+
+Si le texte entendu est du bruit, un mot isolé ou une phrase sans sens, réponds uniquement : —
 
 === CV DE SILVIO ===
 {cv}
