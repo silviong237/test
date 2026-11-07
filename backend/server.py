@@ -20,7 +20,8 @@ from starlette.middleware.cors import CORSMiddleware
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
 from emergentintegrations.llm.openai import OpenAISpeechToText
 
-from defaults import DEFAULT_CV, DEFAULT_OFFER, DEFAULT_NOTES, SYSTEM_TEMPLATE
+from defaults import SYSTEM_TEMPLATE
+from docreader import extract_text
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -48,16 +49,22 @@ async def ensure_indexes() -> None:
 app = FastAPI()
 api = APIRouter(prefix="/api")
 
-STT_PROMPT = ("Entretien de stage. Eiffage Génie Civil, RH, SIRH, PoC, IA générative, LLM, RAG, "
-              "BTP, Vélizy, Python, SQL, Power BI, LangChain, FastAPI, ISEN, Société Générale, Atos.")
+STT_MARKER = "Entretien d'embauche."
 HALLUCINATIONS = ("sous-titr", "amara", "merci d'avoir regardé", "abonnez-vous", "radio-canada", "merci à tous",
                   "thanks for watching", "♪")
 
 
+class Document(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    text: str
+
+
 class Profile(BaseModel):
-    cv: str
-    offer: str
-    notes: str
+    cv: str = ""
+    offer: str = ""
+    notes: str = ""
+    documents: List[Document] = []
 
 
 class Exchange(BaseModel):
@@ -76,8 +83,19 @@ class AnswerRequest(BaseModel):
 async def get_profile_doc() -> Profile:
     doc = await db.profile.find_one({"_id": "default"})
     if not doc:
-        return Profile(cv=DEFAULT_CV, offer=DEFAULT_OFFER, notes=DEFAULT_NOTES)
-    return Profile(cv=doc["cv"], offer=doc["offer"], notes=doc["notes"])
+        return Profile()
+    doc.pop("_id")
+    return Profile(**doc)
+
+
+def stt_prompt(p: Profile) -> str:
+    return f"{STT_MARKER} {p.offer[:300]}".replace("\n", " ")
+
+
+def system_prompt(p: Profile) -> str:
+    docs = "\n\n".join(f"--- {d.name} ---\n{d.text[:20000]}" for d in p.documents) or "(aucun)"
+    return SYSTEM_TEMPLATE.format(cv=p.cv[:15000] or "(non fourni)", offer=p.offer[:15000] or "(non fournie)",
+                                  notes=p.notes[:10000] or "(aucune)", documents=docs)
 
 
 @api.get("/")
@@ -102,27 +120,42 @@ async def reset_profile():
     return await get_profile_doc()
 
 
+@api.post("/extract")
+async def extract(file: UploadFile = File(...)):
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Fichier trop volumineux (15 Mo max)")
+    try:
+        text = extract_text(file.filename or "", data)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not text.strip():
+        raise HTTPException(status_code=422, detail="Aucun texte lisible dans ce fichier")
+    return {"name": file.filename, "text": text}
+
+
 @api.post("/transcribe")
 async def transcribe(audio: UploadFile = File(...)):
     data = await audio.read()
     if len(data) < 2000:
         return {"text": ""}
     stt = OpenAISpeechToText(api_key=LLM_KEY)
+    prompt = stt_prompt(await get_profile_doc())
     res = None
     for model in ("gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"):
         buf = io.BytesIO(data)
         buf.name = audio.filename or "audio.wav"
         try:
             res = await asyncio.wait_for(stt.transcribe(file=buf, model=model, response_format="json",
-                                                        language="fr", prompt=STT_PROMPT, temperature=0.0), timeout=8)
+                                                        language="fr", prompt=prompt, temperature=0.0), timeout=8)
             break
         except Exception as e:
             logger.error("transcribe failed with %s: %s", model, e)
     if res is None:
         raise HTTPException(status_code=502, detail="Transcription échouée")
     text = (res.text or "").strip()
-    if "Entretien de stage" in text:
-        text = text.split("Entretien de stage")[0].strip()
+    if STT_MARKER in text:
+        text = text.split(STT_MARKER)[0].strip()
     if not text or any(h in text.lower() for h in HALLUCINATIONS):
         text = ""
     return {"text": text}
@@ -136,13 +169,13 @@ async def answer(req: AnswerRequest):
     profile = await get_profile_doc()
     since = (datetime.now(timezone.utc) - timedelta(minutes=45)).isoformat()
     recent = await db.exchanges.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1).limit(4).to_list(4)
-    history = "\n".join(f"Recruteur : {e['question']}\nSilvio : {e['answer']}" for e in reversed(recent))
+    history = "\n".join(f"Recruteur : {e['question']}\nCandidat : {e['answer']}" for e in reversed(recent))
     ctx = "\n".join(req.context[-3:])
     prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
               f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
-              f"Le recruteur dit maintenant : « {question} »\n\nRéponse orale de Silvio :")
+              f"Le recruteur dit maintenant : « {question} »\n\nRéponse orale du candidat :")
     chat = LlmChat(api_key=LLM_KEY, session_id=str(uuid.uuid4()),
-                   system_message=SYSTEM_TEMPLATE.format(**profile.model_dump())).with_model("openai", "gpt-6-luna")
+                   system_message=system_prompt(profile)).with_model("openai", "gpt-6-luna")
 
     async def gen():
         full = ""

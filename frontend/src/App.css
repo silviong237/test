@@ -27,6 +27,7 @@ body { background: var(--ink); color: var(--text); font-family: "Bricolage Grote
 .slider-group { display: flex; align-items: center; gap: 10px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .seg button { padding: 6px 12px; border-radius: 999px; font-size: 13px; color: rgba(243,238,228,.6); transition: background-color .15s ease, color .15s ease; }
+.doc-chip { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; background: rgba(0,0,0,.25); }
 .device-select { background: rgba(0,0,0,.3); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 13px; color: var(--text); max-width: 260px; }
 .source-hint { font-size: 12px; color: rgba(243,238,228,.45); margin-top: -8px; padding-left: 4px; }
 .seg .seg-on { background: rgba(245,181,68,.15); color: var(--amber); }

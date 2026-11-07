@@ -6,7 +6,8 @@ import { API, streamAnswer, transcribe } from "@/lib/api";
 import { useTabListener } from "@/hooks/useTabListener";
 import { ControlBar } from "@/components/ControlBar";
 import { HistoryPanel } from "@/components/HistoryPanel";
-import { ProfileSheet } from "@/components/ProfileSheet";
+import { PrepSheet } from "@/components/PrepSheet";
+import { FileText } from "lucide-react";
 
 const SOURCE_HINTS = {
   system: "Capte le son de toutes les applis (Teams, Zoom, Meet...). Dans la fenêtre de partage, choisis « Écran entier » et coche « Partager aussi l'audio du système ». Fonctionne sur Windows avec Chrome ou Edge.",
@@ -33,7 +34,14 @@ export default function Copilot() {
   settingsRef.current = settings;
 
   const loadHistory = () => axios.get(`${API}/exchanges`).then((r) => setHistory(r.data));
-  useEffect(() => { loadHistory(); }, []);
+  const [profile, setProfile] = useState(null);
+  const [prepOpen, setPrepOpen] = useState(false);
+  useEffect(() => {
+    loadHistory();
+    axios.get(`${API}/profile`).then((r) => setProfile(r.data));
+  }, []);
+  const offerTitle = (profile?.offer || "").split("\n").find((l) => l.trim())?.slice(0, 80);
+  const needsPrep = profile && !profile.cv.trim();
 
   const ask = useCallback(async (q) => {
     abortRef.current?.abort();
@@ -111,10 +119,13 @@ export default function Copilot() {
     <div className="app-shell">
       <header className="topbar">
         <div>
-          <span className="mono-label">Souffleur · entretien Eiffage Génie Civil · IA & SIRH</span>
-          <h1 className="font-display text-3xl sm:text-4xl mt-1">Silvio, respire. Lis.</h1>
+          <span className="mono-label" data-testid="offer-title">Souffleur d'entretien{offerTitle ? ` · ${offerTitle}` : ""}</span>
+          <h1 className="font-display text-3xl sm:text-4xl mt-1">Respire. Lis.</h1>
         </div>
-        <ProfileSheet />
+        <button data-testid="open-profile-btn" className="ghost-btn" onClick={() => setPrepOpen(true)}>
+          <FileText size={16} /> Préparer l'entretien
+        </button>
+        <PrepSheet open={prepOpen} onOpenChange={setPrepOpen} profile={profile} onSaved={setProfile} />
       </header>
 
       <ControlBar
@@ -134,7 +145,11 @@ export default function Copilot() {
           </div>
           <div data-testid="answer-text" className={`answer ${busy ? "is-streaming" : ""}`}>
             {silent ? <span className="text-white/30 text-2xl">Pas une question — j'attends la suite.</span>
-              : answer || (!busy && <span className="placeholder">Lance l'écoute, partage ton écran ou ton onglet avec l'audio, et la réponse apparaîtra ici en quelques secondes.</span>)}
+              : answer || (!busy && (needsPrep
+                ? <span className="placeholder">Commence par charger ton CV et l'offre.{" "}
+                    <button data-testid="empty-prep-btn" className="text-amber-300 underline underline-offset-4" onClick={() => setPrepOpen(true)}>Préparer l'entretien</button>
+                  </span>
+                : <span className="placeholder">Lance l'écoute, partage ton écran ou ton onglet avec l'audio, et la réponse apparaîtra ici en quelques secondes.</span>))}
             {busy && <span className="caret" />}
           </div>
           <form onSubmit={submitTyped} className="typed-form">
