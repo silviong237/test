@@ -7,7 +7,9 @@ import { useTabListener } from "@/hooks/useTabListener";
 import { ControlBar } from "@/components/ControlBar";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { PrepSheet } from "@/components/PrepSheet";
-import { FileText } from "lucide-react";
+import { Overlay } from "@/components/Overlay";
+import { usePipWindow } from "@/hooks/usePipWindow";
+import { FileText, PictureInPicture2 } from "lucide-react";
 
 const SOURCE_HINTS = {
   system: "Capte le son de toutes les applis (Teams, Zoom, Meet...). Dans la fenêtre de partage, choisis « Écran entier » et coche « Partager aussi l'audio du système ». Fonctionne sur Windows avec Chrome ou Edge.",
@@ -35,6 +37,7 @@ export default function Copilot() {
 
   const loadHistory = () => axios.get(`${API}/exchanges`).then((r) => setHistory(r.data));
   const [profile, setProfile] = useState(null);
+  const overlay = usePipWindow();
   const [prepOpen, setPrepOpen] = useState(false);
   useEffect(() => {
     loadHistory();
@@ -122,9 +125,18 @@ export default function Copilot() {
           <span className="mono-label" data-testid="offer-title">Souffleur d'entretien{offerTitle ? ` · ${offerTitle}` : ""}</span>
           <h1 className="font-display text-3xl sm:text-4xl mt-1">Respire. Lis.</h1>
         </div>
-        <button data-testid="open-profile-btn" className="ghost-btn" onClick={() => setPrepOpen(true)}>
-          <FileText size={16} /> Préparer l'entretien
-        </button>
+        <div className="flex gap-3">
+          <button data-testid="open-overlay-btn" className="ghost-btn" onClick={overlay.pip ? overlay.close : overlay.open}>
+            <PictureInPicture2 size={16} /> {overlay.pip ? "Fermer la fenêtre flottante" : "Fenêtre flottante sur Teams"}
+          </button>
+          <button data-testid="open-profile-btn" className="ghost-btn" onClick={() => setPrepOpen(true)}>
+            <FileText size={16} /> Préparer l'entretien
+          </button>
+        </div>
+        {overlay.pip && (
+          <Overlay pip={overlay.pip} question={question} answer={answer} busy={busy}
+            listening={listener.listening} speaking={listener.speaking} level={listener.level} />
+        )}
         <PrepSheet open={prepOpen} onOpenChange={setPrepOpen} profile={profile} onSaved={setProfile} />
       </header>
 
