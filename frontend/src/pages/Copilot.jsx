@@ -79,7 +79,10 @@ export default function Copilot() {
       const text = await transcribe(blob);
       if (seq < lastSeqRef.current) return;
       lastSeqRef.current = seq;
-      if (!text || text.split(/\s+/).length < 2) return;
+      if (!text || !text.trim()) {
+        toast("Son capté mais aucune parole comprise — rapproche-toi ou monte la sensibilité", { id: "stt-empty" });
+        return;
+      }
       const last = lastAskRef.current;
       // A fragment arriving right after the previous one is the same question, cut by a pause.
       const merged = Date.now() - last.at < 5000 ? `${last.q} ${text}` : text;

@@ -170,8 +170,8 @@ async def transcribe(audio: UploadFile = File(...)):
     if res is None:
         raise HTTPException(status_code=502, detail="Transcription échouée")
     text = (res.text or "").strip()
-    if STT_MARKER in text:
-        text = text.split(STT_MARKER)[0].strip()
+    text = text.replace(prompt, "").replace(STT_MARKER, "").strip()
+    logger.info("transcript (%d bytes): %r", len(data), text[:200])
     if not text or any(h in text.lower() for h in HALLUCINATIONS):
         text = ""
     return {"text": text}
@@ -197,26 +197,34 @@ async def answer(req: AnswerRequest):
               f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
               f"Le recruteur dit maintenant : « {question} »{screen_note}\n\nRéponse orale du candidat :")
     model = profile.model if profile.model in MODELS else "gpt-5.6-terra"
-    chat = LlmChat(api_key=LLM_KEY, session_id=str(uuid.uuid4()),
-                   system_message=system_prompt(profile)).with_model(MODELS[model], model)
     images = [ImageContent(image_base64=req.screenshot.split(",")[-1])] if req.screenshot else None
+
+    async def stream(imgs):
+        c = LlmChat(api_key=LLM_KEY, session_id=str(uuid.uuid4()),
+                    system_message=system_prompt(profile)).with_model(MODELS[model], model)
+        async for ev in c.stream_message(UserMessage(text=prompt, file_contents=imgs)):
+            if isinstance(ev, TextDelta):
+                yield ev.content
+            elif isinstance(ev, StreamDone):
+                break
 
     async def gen():
         full = ""
         LIVE.update(question=question, answer="", streaming=True, updated=datetime.now(timezone.utc).isoformat())
         try:
-            async for ev in chat.stream_message(UserMessage(text=prompt, file_contents=images)):
-                if isinstance(ev, TextDelta):
-                    delta = ev.content.replace('`', '').replace('**', '')
-                    full += delta
-                    LIVE["answer"] = full
-                    yield f"data: {json.dumps({'delta': delta})}\n\n"
-                elif isinstance(ev, StreamDone):
+            for attempt, imgs in enumerate([images, None] if images else [None, None]):
+                try:
+                    async for content in stream(imgs):
+                        delta = content.replace('`', '').replace('**', '')
+                        full += delta
+                        LIVE["answer"] = full
+                        yield f"data: {json.dumps({'delta': delta})}\n\n"
                     break
-        except Exception as e:
-            logger.error("answer failed: %s", e)
-            yield f"data: {json.dumps({'error': 'Génération échouée'})}\n\n"
-            return
+                except Exception as e:
+                    logger.error("answer failed (attempt %d): %s", attempt + 1, e)
+                    if full or attempt == 1:
+                        yield f"data: {json.dumps({'error': 'Génération échouée'})}\n\n"
+                        return
         finally:
             LIVE.update(streaming=False, updated=datetime.now(timezone.utc).isoformat())
         final = full.strip()

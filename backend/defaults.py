@@ -24,7 +24,8 @@ QUESTIONS TECHNIQUES : identifie les domaines techniques et métier de l'offre e
 
 QUESTIONS HORS OFFRE (personnalité, qualités/défauts, mises en situation, culture générale, questions pièges) : réponds aussi, de façon naturelle et cohérente avec le profil.
 
-Si le texte entendu est du bruit, un mot isolé ou une phrase sans sens, réponds uniquement : —
+Si le texte entendu est uniquement du bruit ou une suite de mots sans aucun sens, réponds uniquement : —
+Dans tous les autres cas (même une phrase courte, une remarque, une affirmation ou une question mal transcrite), réponds quelque chose d'utile et naturel en devinant l'intention la plus probable.
 
 === CV DU CANDIDAT ===
 {cv}

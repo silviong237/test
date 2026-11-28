@@ -23,9 +23,16 @@ const copyStyles = (target) => {
 export function usePipWindow() {
   const [pip, setPip] = useState(null);
 
+  const openPopup = () => {
+    const w = window.open(`${window.location.origin}/?overlay=1`, "souffleur-overlay",
+      "popup=yes,width=560,height=300,left=200,top=40");
+    if (!w) toast.error("Fenêtre bloquée : autorise les pop-ups pour ce site");
+    else toast("Mini-fenêtre ouverte. Pour qu'elle reste toujours au-dessus de Teams, ouvre l'appli dans un onglet à part puis reclique.", { duration: 6000 });
+  };
+
   const open = useCallback(async () => {
-    if (!("documentPictureInPicture" in window)) {
-      toast.error("Fenêtre flottante non prise en charge : utilise Chrome ou Edge à jour sur ordinateur");
+    if (!("documentPictureInPicture" in window) || window.top !== window) {
+      openPopup();
       return;
     }
     try {
@@ -35,7 +42,7 @@ export function usePipWindow() {
       w.addEventListener("pagehide", () => setPip(null));
       setPip(w);
     } catch {
-      toast.error("Impossible d'ouvrir la fenêtre flottante, réessaie");
+      openPopup();
     }
   }, []);
 

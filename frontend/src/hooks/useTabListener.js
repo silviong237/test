@@ -53,7 +53,7 @@ export function useTabListener({ onUtterance, settingsRef }) {
     proc.connect(mute);
     mute.connect(ctx.destination);
 
-    const st = { chunks: [], pre: [], active: false, silentMs: 0, voicedMs: 0, floor: 0.003 };
+    const st = { chunks: [], pre: [], active: false, silentMs: 0, voicedMs: 0, floor: 0.003, speech: 0 };
     const frameMs = (FRAME / RATE) * 1000;
     const flush = () => {
       if (st.voicedMs > 400) {
@@ -63,7 +63,7 @@ export function useTabListener({ onUtterance, settingsRef }) {
         if (gain > 1) st.chunks.forEach((c) => { for (let i = 0; i < c.length; i++) c[i] *= gain; });
         onUtterance(encodeWav(st.chunks, RATE));
       }
-      Object.assign(st, { chunks: [], active: false, silentMs: 0, voicedMs: 0 });
+      Object.assign(st, { chunks: [], active: false, silentMs: 0, voicedMs: 0, speech: 0 });
       setSpeaking(false);
     };
 
@@ -88,12 +88,17 @@ export function useTabListener({ onUtterance, settingsRef }) {
         return;
       }
       st.chunks.push(data);
-      if (voiced) {
+      // Silence is relative to the speaker's level so background noise doesn't keep the utterance open.
+      const stillVoiced = voiced && rms > st.speech * 0.18;
+      if (voiced) st.speech = Math.max(st.speech * 0.9 + rms * 0.1, rms * 0.5);
+      if (stillVoiced) {
         st.voicedMs += frameMs;
         st.silentMs = 0;
       } else st.silentMs += frameMs;
-      if (st.silentMs >= silenceMs || st.chunks.length * frameMs > 28000) flush();
+      if (st.silentMs >= silenceMs || st.chunks.length * frameMs > 15000) flush();
     };
+
+    if (ctx.state === "suspended") await ctx.resume();
 
     stream.getAudioTracks()[0].addEventListener("ended", stop);
     refs.current = { ctx, proc, stream, video };
