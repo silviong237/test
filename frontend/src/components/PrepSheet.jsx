@@ -8,7 +8,9 @@ import { API } from "@/lib/api";
 import { UploadButton } from "@/components/UploadButton";
 
 const MODELS = [
-  ["claude-sonnet-5-5", "Claude Sonnet 5.5 — le plus naturel, recommandé"],
+  ["gpt-5.6-terra", "Rapide + humain — réponse quasi instantanée, recommandé"],
+  ["gpt-5.6-luna", "Éclair — le plus rapide"],
+  ["claude-sonnet-5-5", "Claude Sonnet 5.5 — très naturel, plus lent"],
   ["claude-opus-5-5", "Claude Opus 5.5 — le plus intelligent, un peu plus lent"],
   ["gpt-5.5", "GPT 5.5 — très bon en technique"],
   ["gpt-6-luna", "GPT 6 Luna — le plus rapide"],

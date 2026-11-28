@@ -1,13 +1,22 @@
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
+import { API } from "@/lib/api";
 
 export const HistoryPanel = ({ items, onClear, onPick }) => (
   <aside data-testid="history-panel" className="history">
     <div className="flex items-center justify-between mb-4">
       <span className="mono-label">Historique · {items.length}</span>
       {items.length > 0 && (
-        <button data-testid="clear-history-btn" className="icon-btn" onClick={onClear} title="Effacer">
-          <Trash2 size={14} />
-        </button>
+        <div className="flex gap-1">
+          <a data-testid="export-history-txt" className="icon-btn text-xs flex items-center gap-1" href={`${API}/exchanges/export?format=txt`} title="Télécharger en texte">
+            <Download size={14} /> TXT
+          </a>
+          <a data-testid="export-history-docx" className="icon-btn text-xs flex items-center gap-1" href={`${API}/exchanges/export?format=docx`} title="Télécharger en Word">
+            <Download size={14} /> Word
+          </a>
+          <button data-testid="clear-history-btn" className="icon-btn" onClick={onClear} title="Effacer">
+            <Trash2 size={14} />
+          </button>
+        </div>
       )}
     </div>
     {items.length === 0 && <p className="text-sm text-white/40">Les questions et réponses apparaîtront ici.</p>}

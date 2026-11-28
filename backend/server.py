@@ -11,7 +11,7 @@ from typing import List, Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, UploadFile, File, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from pymongo import DESCENDING, IndexModel
@@ -65,10 +65,12 @@ class Profile(BaseModel):
     offer: str = ""
     notes: str = ""
     documents: List[Document] = []
-    model: str = "claude-sonnet-5-5"
+    model: str = "gpt-5.6-terra"
 
 
 MODELS = {
+    "gpt-5.6-terra": "openai",
+    "gpt-5.6-luna": "openai",
     "claude-sonnet-5-5": "anthropic",
     "claude-opus-5-5": "anthropic",
     "gpt-5.5": "openai",
@@ -181,8 +183,8 @@ async def answer(req: AnswerRequest):
     if not question:
         raise HTTPException(status_code=400, detail="Question vide")
     profile = await get_profile_doc()
-    since = (datetime.now(timezone.utc) - timedelta(minutes=45)).isoformat()
-    recent = await db.exchanges.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1).limit(4).to_list(4)
+    since = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    recent = await db.exchanges.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1).limit(30).to_list(30)
     history = "\n".join(f"Recruteur : {e['question']}\nCandidat : {e['answer']}" for e in reversed(recent))
     ctx = "\n".join(req.context[-3:])
     screen_note = ("\n\nUne capture de l'écran partagé est jointe : si la question porte sur ce qui est affiché "
@@ -191,7 +193,7 @@ async def answer(req: AnswerRequest):
     prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
               f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
               f"Le recruteur dit maintenant : « {question} »{screen_note}\n\nRéponse orale du candidat :")
-    model = profile.model if profile.model in MODELS else "claude-sonnet-5-5"
+    model = profile.model if profile.model in MODELS else "gpt-5.6-terra"
     chat = LlmChat(api_key=LLM_KEY, session_id=str(uuid.uuid4()),
                    system_message=system_prompt(profile)).with_model(MODELS[model], model)
     images = [ImageContent(image_base64=req.screenshot.split(",")[-1])] if req.screenshot else None
@@ -226,6 +228,27 @@ async def answer(req: AnswerRequest):
 @api.get("/live")
 async def live():
     return LIVE
+
+
+@api.get("/exchanges/export")
+async def export_exchanges(format: str = Query("txt", pattern="^(txt|docx)$")):
+    docs = await db.exchanges.find({}, {"_id": 0}).sort("created_at", 1).to_list(5000)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if format == "docx":
+        from docx import Document as DocxDocument
+        d = DocxDocument()
+        d.add_heading("Historique de l'entretien", 0)
+        for e in docs:
+            d.add_paragraph(e["created_at"][:16].replace("T", " "), style="Caption")
+            d.add_paragraph().add_run(f"Recruteur : {e['question']}").bold = True
+            d.add_paragraph(f"Réponse : {e['answer']}")
+        buf = io.BytesIO()
+        d.save(buf)
+        return Response(buf.getvalue(), headers={"Content-Disposition": f'attachment; filename="entretien-{stamp}.docx"'},
+                        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    lines = [f"[{e['created_at'][:16].replace('T', ' ')}]\nRecruteur : {e['question']}\nRéponse : {e['answer']}\n" for e in docs]
+    return Response("\n".join(lines) or "Aucun échange.", media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="entretien-{stamp}.txt"'})
 
 
 @api.get("/exchanges", response_model=List[Exchange])
