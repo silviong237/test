@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 3: tested the generic prep (CV/offer/notes/documents + file extraction) and the Document PiP floating window. Backend: 17/18 pytest pass (the sequential/concurrent STT load tests were deselected; single STT on the fixture passes and returns 'Pouvez-vous vous présenter en quelques mots?'). /api/extract works for PDF (/tmp/cv.pdf), DOCX and TXT. Unsupported extension gives 400, empty text gives 422, >15MB gives 413. A corrupt PDF gives 500 (bug). Profile GET returns documents; the PUT round-trip with documents persists and generates missing ids, and the original profile was restored byte-exact. The generic prompt works: 'Présentez-vous' gives a first-person natural French answer as 'Silvio Ngougni' (ISEN, Atos, Société Générale, avril 2027), matching the stored CV. Frontend (profile PUT mocked, /api/answer forced to save:false): the sheet has all testids. A PDF upload replaces the CV textarea, the offer upload fills the offer, a multi-doc upload adds 2 chips, remove works, an .exe shows a toast with the backend message, save sends the documents and updates the offer-title with the first line, Tout vider clears everything, and a save failure shows a toast. Empty state (mocked empty profile) shows empty-prep-btn, which opens the sheet. PiP IS supported in headless Chromium: the overlay opened and overlay-question/overlay-answer mirror the live stream exactly. Bigger/smaller change the font 20→22→24→22px, dim toggles pip-dim/'Clair', and closing through the button or the PiP window itself resets the button label. Without the API, the expected 'non prise en charge' toast appears. Regression: manual question streaming, source toggle hints and history pick all work. There were no page errors. The user's profile and the 141 exchanges were left unchanged.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/extract", "issue": "A corrupt or invalid PDF (or DOCX) returns 500. pypdf raises PdfStreamError/PdfReadError and python-docx raises its own errors (BadZipFile...), which are not ValueError, so they are not caught. Wrap extract_text in try/except Exception → 400 'Fichier illisible ou corrompu'."},
+      {"endpoint": "POST /api/answer", "issue": "The LLM sometimes uses markdown backticks (e.g. `DROP TABLE clients;`) despite the 'aucun markdown' rule. These get read aloud or shown raw. Strip backticks in the prompt rule or in post-processing."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "usePipWindow.open", "issue": "requestWindow() is not in try/catch. If the browser rejects it (no user activation, a policy, or an already-open window in some cases), the result is an unhandled promise rejection with no toast.", "selector": "[data-testid='open-overlay-btn']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PrepSheet documents", "issues": ["Small docs show '0k car.' (Math.round(len/1000)). Show the character count when it is under 1000, or use 'Ko'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_copilot_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Catch all exceptions in /api/extract (corrupt PDF/DOCX → 400 instead of 500)",
+    "Wrap documentPictureInPicture.requestWindow in try/catch and show a toast on failure",
+    "Optional: forbid or strip backticks in LLM answers",
+    "Optional: fix the '0k car.' label for small documents"
+  ],
+  "critical_code_review_comments": [
+    "DANGER fixed in tests: Profile now has defaults on every field, so the old test_put_invalid (PUT {cv:'x'} expecting 422) would have returned 200 and overwritten the user's real profile. I replaced it with an invalid documents-type test.",
+    "PUT /api/profile is a full replace: any client sending a partial body (e.g. only cv) silently wipes offer/notes/documents. Consider PATCH semantics or exclude_unset.",
+    "Uploading a CV replaces the CV textarea without confirmation. It is still only a draft until save, which is acceptable.",
+    "POST /api/profile/reset still exists and deletes the profile. It is unused by the UI (Tout vider only clears the draft). Consider removing it.",
+    "Documents are capped at 20k chars each but the count is unbounded, so the system prompt could get very large (cost and latency). Consider a total cap.",
+    "/api/extract reads the whole upload into memory before the 15MB check; acceptable for a single user."
+  ],
+  "updated_files": ["/app/backend/tests/test_copilot_api.py (profile test updated for documents; removed the unsafe PUT test; added TestExtract with 7 tests, an answer-grounded-on-CV test, and a profile documents round-trip test with exact restore in finally)"],
+  "success_rate": {"backend": "94% (17/18, only the corrupt-PDF 500 fails)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None persisted. The profile was backed up to /tmp/profile_backup.json, modified temporarily by the round-trip test, and verified identical afterwards. The UI manual question was sent with save:false through route interception. The exchange count is unchanged (141).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The profile holds REAL data (Silvio Ngougni / Colombus Consulting). Never PUT a partial profile: it is a full replace. Run `pytest /app/backend/tests -n 0`. Test fixtures in /tmp (cv.pdf, test_doc.docx, test_notes.txt, empty.txt, bad.exe, big.txt) are created ad hoc and may need recreating. Headless Chromium supports documentPictureInPicture; read the PiP DOM via window.documentPictureInPicture.window.document in page.evaluate. Mock PUT /api/profile with page.route and rewrite /api/answer bodies to save:false.",
+  "test_credentials": "No auth in the app."
+}

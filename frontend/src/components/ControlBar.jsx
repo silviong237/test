@@ -1,4 +1,4 @@
-import { Radio, Square } from "lucide-react";
+import { Radio, Square, Eye, EyeOff, ScanText } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { DeviceSelect } from "@/components/DeviceSelect";
 
@@ -8,8 +8,17 @@ const SOURCES = [
   ["device", "Micro / périphérique"],
 ];
 
-export const ControlBar = ({ listening, level, speaking, onStart, onStop, settings, setSettings, source, setSource, deviceId, setDeviceId }) => (
+export const ControlBar = ({ listening, level, speaking, onStart, onStop, settings, setSettings, source, setSource, deviceId, setDeviceId, seeScreen, setSeeScreen, onAskScreen }) => (
   <div className="controls">
+    <button data-testid="see-screen-toggle" className={`ghost-btn ${seeScreen ? "see-on" : ""}`} onClick={() => setSeeScreen(!seeScreen)}
+      title="Joint une capture de l'écran partagé à chaque question">
+      {seeScreen ? <Eye size={16} /> : <EyeOff size={16} />} Voit l'écran
+    </button>
+    {listening && (
+      <button data-testid="ask-screen-btn" className="ghost-btn" onClick={onAskScreen}>
+        <ScanText size={16} /> Question à l'écran
+      </button>
+    )}
     {!listening && (
       <div className="seg" data-testid="source-toggle">
         {SOURCES.map(([v, l]) => (

@@ -7,6 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { API } from "@/lib/api";
 import { UploadButton } from "@/components/UploadButton";
 
+const MODELS = [
+  ["claude-sonnet-5-5", "Claude Sonnet 5.5 — le plus naturel, recommandé"],
+  ["claude-opus-5-5", "Claude Opus 5.5 — le plus intelligent, un peu plus lent"],
+  ["gpt-5.5", "GPT 5.5 — très bon en technique"],
+  ["gpt-6-luna", "GPT 6 Luna — le plus rapide"],
+];
+
 const Field = ({ id, label, hint, value, onChange, upload }) => (
   <div>
     <div className="flex items-center justify-between gap-3">
@@ -49,7 +56,7 @@ export const PrepSheet = ({ open, onOpenChange, profile, onSaved }) => {
     }
   };
 
-  const clearAll = () => setDraft({ cv: "", offer: "", notes: "", documents: [] });
+  const clearAll = () => setDraft((d) => ({ cv: "", offer: "", notes: "", documents: [], model: d.model }));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -76,11 +83,18 @@ export const PrepSheet = ({ open, onOpenChange, profile, onSaved }) => {
                 <li key={d.id} className="doc-chip" data-testid={`document-${d.id}`}>
                   <FileText size={14} className="text-amber-300 shrink-0" />
                   <span className="truncate flex-1">{d.name}</span>
-                  <span className="text-white/30 text-xs">{Math.round(d.text.length / 1000)}k car.</span>
+                  <span className="text-white/30 text-xs">{d.text.length < 1000 ? `${d.text.length} car.` : `${Math.round(d.text.length / 1000)}k car.`}</span>
                   <button data-testid={`remove-document-${d.id}`} className="icon-btn !p-1" onClick={() => removeDoc(d.id)}><X size={14} /></button>
                 </li>
               ))}
             </ul>
+          </div>
+          <div>
+            <span className="mono-label">5 · Intelligence de l'IA</span>
+            <select data-testid="model-select" className="device-select mt-2 w-full !max-w-none !rounded-lg"
+              value={draft.model} onChange={(e) => set("model")(e.target.value)}>
+              {MODELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
           </div>
           <div className="flex gap-3 pb-6">
             <button data-testid="save-profile-btn" className="primary-btn" onClick={save} disabled={saving}>

@@ -9,7 +9,8 @@ import { HistoryPanel } from "@/components/HistoryPanel";
 import { PrepSheet } from "@/components/PrepSheet";
 import { Overlay } from "@/components/Overlay";
 import { usePipWindow } from "@/hooks/usePipWindow";
-import { FileText, PictureInPicture2 } from "lucide-react";
+import { ExtensionDialog } from "@/components/ExtensionDialog";
+import { FileText, PictureInPicture2, Layers } from "lucide-react";
 
 const SOURCE_HINTS = {
   system: "Capte le son de toutes les applis (Teams, Zoom, Meet...). Dans la fenêtre de partage, choisis « Écran entier » et coche « Partager aussi l'audio du système ». Fonctionne sur Windows avec Chrome ou Edge.",
@@ -33,6 +34,11 @@ export default function Copilot() {
   const settingsRef = useRef(settings);
   const abortRef = useRef(null);
   const contextRef = useRef([]);
+  const [seeScreen, setSeeScreen] = useState(true);
+  const seeScreenRef = useRef(seeScreen);
+  seeScreenRef.current = seeScreen;
+  const grabRef = useRef(null);
+  const [extOpen, setExtOpen] = useState(false);
   settingsRef.current = settings;
 
   const loadHistory = () => axios.get(`${API}/exchanges`).then((r) => setHistory(r.data));
@@ -46,7 +52,7 @@ export default function Copilot() {
   const offerTitle = (profile?.offer || "").split("\n").find((l) => l.trim())?.slice(0, 80);
   const needsPrep = profile && !profile.cv.trim();
 
-  const ask = useCallback(async (q) => {
+  const ask = useCallback(async (q, forceScreen = false) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -55,8 +61,9 @@ export default function Copilot() {
     setBusy(true);
     const context = [...contextRef.current];
     contextRef.current = [...contextRef.current, q].slice(-4);
+    const screenshot = (seeScreenRef.current || forceScreen) ? grabRef.current?.() || null : null;
     try {
-      await streamAnswer({ question: q, context, signal: ctrl.signal, onDelta: (d) => setAnswer((a) => a + d) });
+      await streamAnswer({ question: q, context, screenshot, signal: ctrl.signal, onDelta: (d) => setAnswer((a) => a + d) });
       loadHistory();
     } catch (e) {
       if (e.name !== "AbortError") toast.error("Impossible de générer la réponse");
@@ -88,6 +95,15 @@ export default function Copilot() {
   }, [ask]);
 
   const listener = useTabListener({ onUtterance, settingsRef });
+  grabRef.current = listener.grabFrame;
+
+  const askScreen = () => {
+    if (!listener.grabFrame()) {
+      toast.error("Lance d'abord l'écoute avec « Tout l'ordinateur » ou « Un onglet » pour que l'IA voie l'écran");
+      return;
+    }
+    ask("Réponds à la question ou à l'exercice affiché à l'écran.", true);
+  };
 
   const startListening = async () => {
     try {
@@ -125,9 +141,12 @@ export default function Copilot() {
           <span className="mono-label" data-testid="offer-title">Souffleur d'entretien{offerTitle ? ` · ${offerTitle}` : ""}</span>
           <h1 className="font-display text-3xl sm:text-4xl mt-1">Respire. Lis.</h1>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          <button data-testid="open-extension-btn" className="ghost-btn" onClick={() => setExtOpen(true)}>
+            <Layers size={16} /> Overlay sur Teams (Edge)
+          </button>
           <button data-testid="open-overlay-btn" className="ghost-btn" onClick={overlay.pip ? overlay.close : overlay.open}>
-            <PictureInPicture2 size={16} /> {overlay.pip ? "Fermer la fenêtre flottante" : "Fenêtre flottante sur Teams"}
+            <PictureInPicture2 size={16} /> {overlay.pip ? "Fermer la fenêtre flottante" : "Fenêtre flottante"}
           </button>
           <button data-testid="open-profile-btn" className="ghost-btn" onClick={() => setPrepOpen(true)}>
             <FileText size={16} /> Préparer l'entretien
@@ -138,12 +157,14 @@ export default function Copilot() {
             listening={listener.listening} speaking={listener.speaking} level={listener.level} />
         )}
         <PrepSheet open={prepOpen} onOpenChange={setPrepOpen} profile={profile} onSaved={setProfile} />
+        <ExtensionDialog open={extOpen} onOpenChange={setExtOpen} />
       </header>
 
       <ControlBar
         listening={listener.listening} level={listener.level} speaking={listener.speaking}
         onStart={startListening} onStop={listener.stop} settings={settings} setSettings={setSettings}
         source={source} setSource={setSource} deviceId={deviceId} setDeviceId={setDeviceId}
+        seeScreen={seeScreen} setSeeScreen={setSeeScreen} onAskScreen={askScreen}
       />
       {!listener.listening && (
         <p className="source-hint" data-testid="source-hint">{SOURCE_HINTS[source]}</p>

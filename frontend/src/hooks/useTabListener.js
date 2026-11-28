@@ -38,7 +38,12 @@ export function useTabListener({ onUtterance, settingsRef }) {
       stream.getTracks().forEach((t) => t.stop());
       throw new Error("NO_AUDIO");
     }
-    stream.getVideoTracks().forEach((t) => (t.enabled = false));
+    const video = document.createElement("video");
+    video.muted = true;
+    if (stream.getVideoTracks().length) {
+      video.srcObject = new MediaStream(stream.getVideoTracks());
+      video.play().catch(() => {});
+    }
     const ctx = new AudioContext({ sampleRate: RATE });
     const src = ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
     const proc = ctx.createScriptProcessor(FRAME, 1, 1);
@@ -91,9 +96,21 @@ export function useTabListener({ onUtterance, settingsRef }) {
     };
 
     stream.getAudioTracks()[0].addEventListener("ended", stop);
-    refs.current = { ctx, proc, stream };
+    refs.current = { ctx, proc, stream, video };
     setListening(true);
   }, [onUtterance, settingsRef, stop]);
 
-  return { listening, level, speaking, start, stop };
+  // Returns a downscaled JPEG data URL of the shared screen, or null.
+  const grabFrame = useCallback(() => {
+    const v = refs.current.video;
+    if (!v || !v.videoWidth) return null;
+    const scale = Math.min(1, 1280 / v.videoWidth);
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * scale);
+    c.height = Math.round(v.videoHeight * scale);
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  }, []);
+
+  return { listening, level, speaking, start, stop, grabFrame };
 }

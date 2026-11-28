@@ -28,11 +28,15 @@ export function usePipWindow() {
       toast.error("Fenêtre flottante non prise en charge : utilise Chrome ou Edge à jour sur ordinateur");
       return;
     }
-    const w = await window.documentPictureInPicture.requestWindow({ width: 560, height: 280 });
-    copyStyles(w);
-    w.document.body.className = "pip-body";
-    w.addEventListener("pagehide", () => setPip(null));
-    setPip(w);
+    try {
+      const w = await window.documentPictureInPicture.requestWindow({ width: 560, height: 280 });
+      copyStyles(w);
+      w.document.body.className = "pip-body";
+      w.addEventListener("pagehide", () => setPip(null));
+      setPip(w);
+    } catch {
+      toast.error("Impossible d'ouvrir la fenêtre flottante, réessaie");
+    }
   }, []);
 
   const close = useCallback(() => pip?.close(), [pip]);

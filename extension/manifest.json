@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Souffleur",
+  "version": "1.0.0",
+  "description": "Affiche en direct les réponses du Souffleur d'entretien dans une bulle au-dessus de la page.",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Souffleur" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false }
+  ]
+}

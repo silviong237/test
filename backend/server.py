@@ -7,7 +7,7 @@ import uuid
 from contextlib import suppress
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, UploadFile, File, HTTPException, Query
@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from pymongo import DESCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone, ImageContent
 from emergentintegrations.llm.openai import OpenAISpeechToText
 
 from defaults import SYSTEM_TEMPLATE
@@ -65,6 +65,16 @@ class Profile(BaseModel):
     offer: str = ""
     notes: str = ""
     documents: List[Document] = []
+    model: str = "claude-sonnet-5-5"
+
+
+MODELS = {
+    "claude-sonnet-5-5": "anthropic",
+    "claude-opus-5-5": "anthropic",
+    "gpt-5.5": "openai",
+    "gpt-6-luna": "openai",
+}
+LIVE = {"question": "", "answer": "", "streaming": False, "updated": ""}
 
 
 class Exchange(BaseModel):
@@ -78,6 +88,7 @@ class AnswerRequest(BaseModel):
     question: str
     context: List[str] = []
     save: bool = True
+    screenshot: Optional[str] = None
 
 
 async def get_profile_doc() -> Profile:
@@ -129,6 +140,9 @@ async def extract(file: UploadFile = File(...)):
         text = extract_text(file.filename or "", data)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("extract failed: %s", e)
+        raise HTTPException(status_code=400, detail="Fichier illisible ou corrompu")
     if not text.strip():
         raise HTTPException(status_code=422, detail="Aucun texte lisible dans ce fichier")
     return {"name": file.filename, "text": text}
@@ -171,25 +185,35 @@ async def answer(req: AnswerRequest):
     recent = await db.exchanges.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1).limit(4).to_list(4)
     history = "\n".join(f"Recruteur : {e['question']}\nCandidat : {e['answer']}" for e in reversed(recent))
     ctx = "\n".join(req.context[-3:])
+    screen_note = ("\n\nUne capture de l'écran partagé est jointe : si la question porte sur ce qui est affiché "
+                   "(exercice, code, schéma, question écrite, slide), appuie-toi dessus. Sinon ignore-la."
+                   if req.screenshot else "")
     prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
               f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
-              f"Le recruteur dit maintenant : « {question} »\n\nRéponse orale du candidat :")
+              f"Le recruteur dit maintenant : « {question} »{screen_note}\n\nRéponse orale du candidat :")
+    model = profile.model if profile.model in MODELS else "claude-sonnet-5-5"
     chat = LlmChat(api_key=LLM_KEY, session_id=str(uuid.uuid4()),
-                   system_message=system_prompt(profile)).with_model("openai", "gpt-6-luna")
+                   system_message=system_prompt(profile)).with_model(MODELS[model], model)
+    images = [ImageContent(image_base64=req.screenshot.split(",")[-1])] if req.screenshot else None
 
     async def gen():
         full = ""
+        LIVE.update(question=question, answer="", streaming=True, updated=datetime.now(timezone.utc).isoformat())
         try:
-            async for ev in chat.stream_message(UserMessage(text=prompt)):
+            async for ev in chat.stream_message(UserMessage(text=prompt, file_contents=images)):
                 if isinstance(ev, TextDelta):
-                    full += ev.content
-                    yield f"data: {json.dumps({'delta': ev.content})}\n\n"
+                    delta = ev.content.replace('`', '').replace('**', '')
+                    full += delta
+                    LIVE["answer"] = full
+                    yield f"data: {json.dumps({'delta': delta})}\n\n"
                 elif isinstance(ev, StreamDone):
                     break
         except Exception as e:
             logger.error("answer failed: %s", e)
+            LIVE["streaming"] = False
             yield f"data: {json.dumps({'error': 'Génération échouée'})}\n\n"
             return
+        LIVE.update(streaming=False, updated=datetime.now(timezone.utc).isoformat())
         final = full.strip()
         if req.save and final and final not in ("—", "-"):
             await db.exchanges.insert_one(Exchange(question=question, answer=final).model_dump())
@@ -197,6 +221,11 @@ async def answer(req: AnswerRequest):
 
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@api.get("/live")
+async def live():
+    return LIVE
 
 
 @api.get("/exchanges", response_model=List[Exchange])
