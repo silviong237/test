@@ -1,0 +1,30 @@
+{
+  "summary": "Retest of the useTabListener VAD fix, frontend only. Used a new configurable fake getDisplayMedia harness (/tmp/fake_audio_v7.js; set window.__CFG = {noise, amp, bursts:[[start,dur]], mod} before clicking start). /api/transcribe and /api/answer were mocked with page.route (SSE body). All 4 requested scenarios PASS. (a) Noise only at 0.02 rms for 20s: 0 transcribe calls, and the status stayed 'À l'écoute' the whole time. (b) Speaker amp 0.14 with noise 0.02, three 1.5s bursts ending at 2.5/6.5/10.5s: 3 separate calls at 3.86/7.83/11.93s, about 3.1s of audio each. The status toggled correctly, with no 15s merge. (c) Loud amp 0.3: 3 calls at 3.94/8.03/12.0s. (d) Quiet room, amp 0.14 modulated: 3 calls at 3.9/7.9/12.0s, and the answer rendered. Regression PASS: with documentPictureInPicture removed, open-overlay-btn opens the /?overlay=1 popup with overlay-window. The manual question streamed a real answer, first text at 1.1s (save:false through a route rewrite), and it was mirrored in the popup. No page errors. NEW HIGH bug found: continuous speech longer than about 3s gets cut, and the rest of the question is DROPPED.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "useTabListener (VAD), lines 78-81", "issue": "The noise floor is the min RMS of the last 24 frames and keeps updating during an active utterance. Once a speaker talks for more than about 3s without a gap at noise level, the whole window is speech. Then floor*2.5 is at or above the speech level, nothing counts as voiced, and the utterance flushes mid-sentence. After that, the tail of the speech cannot re-trigger, because the floor stays high and the tail is never sent. Reproduced with syllable-modulated speech (4Hz, quiet syllables at 20-40% of peak), amp 0.14. A 6s question with noise 0.02 gave 1 call at 5.3s with 4.5s of audio (the last 2.5s was lost). The same 6s question in a quiet room (no noise) also gave 1 call at 5.3s with 4.5s of audio. A 10s question gave 1 call at 5.2s with 4.5s of audio, so about 6.5s of the question was lost and never transcribed. With mod 0.2 the cut came at 6.2s, still before the speech ended at 7s. Real interview questions are often 5-15s, so the AI answers only the first part.", "selector": "[data-testid=listening-status]", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "onUtterance merge (Copilot.jsx)", "issue": "Utterances less than 5s apart are concatenated: 3 distinct bursts 4s apart showed as '« Question 1 ? Question 2 ? Question 3 ? »'. This is by design for split questions, but it can glue two different questions together. Minor.", "affected_selectors": ["[data-testid=current-question]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/tmp/fake_audio_v7.js"],
+  "action_items": [
+    "HIGH: In useTabListener.js, freeze the noise floor while st.active. Only push rms into st.recent when !st.active, or push only frames that are not voiced. Optionally use a longer window, e.g. a low percentile over about 5-8s. Then retest a 6s and a 10s continuous modulated speech: expect 1 call of about the full length, sent about 1s after the speech ends.",
+    "Optional: also on the 15s-cap flush, keep the floor frozen so a following segment of the same long question is still captured."
+  ],
+  "critical_code_review_comments": [
+    "useTabListener: st.recent includes the utterance frames themselves, so the 'floor' tracks the speaker during long speech (root cause of the HIGH bug).",
+    "Math.min(...st.recent) runs on every frame; it is fine at 24 elements.",
+    "st.speech peak never decays within an utterance. A speaker who starts loud and then drops below 15% of the peak will be cut. This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped", "frontend": "about 85%: the 4/4 requested VAD scenarios and 2/2 regressions pass; long continuous speech (more than 3s) fails"},
+  "seed_data_creation": "None. Transcribe and answer were mocked; the manual question used save:false through a route rewrite. Real data untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Harness /tmp/fake_audio_v7.js: add_init_script, then page.evaluate('window.__CFG={noise:0.02,amp:0.14,mod:0.4,bursts:[[1,6]]}') before clicking start-listening-btn. mod gives a 4Hz syllable modulation between amp and amp*mod. Approximate audio seconds = (multipart_bytes - 344)/32000. Mock /api/answer with text/event-stream 'data: {\"delta\":\"...\"}\\n\\n'. Hide PiP with an init script 'delete window.documentPictureInPicture' to test the popup fallback.",
+  "rca of the issue": "Long-utterance truncation: floor = min(last 24 frames, about 3s) includes the active speech. After about 3s of continuous speech, the min is the quietest speech frame. Whenever that frame is above 40% of the loud frames, max(threshold, floor*2.5) is at or above the speech rms, so voiced is false, silentMs accumulates, and flush happens at about 3s + silenceMs. Post-flush, the floor is still high, so the remaining speech never sets active and is discarded. Mitigation: update the floor only from inactive or non-voiced frames."
+}

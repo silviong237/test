@@ -84,8 +84,9 @@ export default function Copilot() {
         return;
       }
       const last = lastAskRef.current;
-      // A fragment arriving right after the previous one is the same question, cut by a pause.
-      const merged = Date.now() - last.at < 5000 ? `${last.q} ${text}` : text;
+      // A fragment arriving right after an unfinished previous one is the same question, cut by a pause.
+      const canMerge = Date.now() - last.at < 3500 && !last.q.trim().endsWith("?");
+      const merged = canMerge ? `${last.q} ${text}` : text;
       if (merged !== text) contextRef.current = contextRef.current.slice(0, -1);
       lastAskRef.current = { q: merged, at: Date.now() };
       ask(merged);

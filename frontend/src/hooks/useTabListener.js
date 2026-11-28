@@ -74,10 +74,12 @@ export function useTabListener({ onUtterance, settingsRef }) {
       const rms = Math.sqrt(sum / data.length);
       setLevel(Math.min(1, rms * 12));
       const { threshold, silenceMs } = settingsRef.current;
-      // Noise floor = quietest frame of the last ~3s (speech has gaps, constant noise doesn't).
-      st.recent.push(rms);
-      if (st.recent.length > 24) st.recent.shift();
-      st.floor = Math.min(...st.recent);
+      // Noise floor = quietest idle frame of the last ~3s, frozen while someone speaks.
+      if (!st.active) {
+        st.recent.push(rms);
+        if (st.recent.length > 24) st.recent.shift();
+        st.floor = Math.min(...st.recent);
+      }
       const voiced = rms > Math.max(threshold, st.floor * 2.5);
       if (!st.active) {
         st.pre.push(data);
