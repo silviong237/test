@@ -67,7 +67,7 @@ def profile_backup():
 
 # --- Profile model field ---
 def test_profile_has_model(profile_backup):
-    assert profile_backup.get("model") in ("claude-sonnet-5-5", "claude-opus-5-5", "gpt-5.5", "gpt-6-luna")
+    assert profile_backup.get("model") in ("gpt-5.6-terra", "gpt-5.6-luna", "claude-sonnet-5-5", "claude-opus-5-5", "gpt-5.5", "gpt-6-luna")
 
 
 # --- Default model streaming ---

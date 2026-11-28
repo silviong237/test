@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 6 covered the floating-window fallback, the listening pipeline, the empty-transcript toast, the transcribe prompt-echo strip, the screenshot retry, short-statement answers, and regression. Backend: 6/6 new pytest pass (tests/test_iter6_listening_fixes.py). The fixture transcribes to 'Pouvez-vous vous présenter en quelques mots?'. An invalid base64 screenshot still streams a full answer; the log shows 'answer failed (attempt 1) ... Invalid base64 image_url', then a successful retry without the image. 'Bonjour', 'Merci beaucoup' and 'D'accord, très bien.' get real short answers, not '—'. /api/live mirrors streaming. Regression: 36/37 pass; the one failure was a stale test assertion (the model list did not include terra), which I fixed. Frontend, floating window: in an iframe, open-overlay-btn opens a 560x300 popup at /?overlay=1 with all 5 overlay testids and the info toast. A question sent by API shows in the popup in 0.15s, with answer text by 0.54s. The bigger/smaller buttons change the font 20 to 24 to 22px, and dim toggles pip-dim and the label 'Clair'. In top-level Chromium, Document PiP opens, the button shows 'Fermer la fenêtre flottante', and the PiP mirrors the streamed answer. Listening, with a fake getDisplayMedia (220Hz bursts of 1.5s every 4s plus constant noise at 0.02 rms, transcribe/answer mocked): the AudioContext is running. With a loud speaker (rms about 0.21), each burst flushed about 1.5s after it ended (calls at 4.0s, 8.2s, 12.1s). A single word ('Bonjour') was answered, and an empty transcript showed the 'Son capté mais aucune parole comprise' toast. Two bugs remain, see the rca field: (1) with only background noise, a 15s utterance of pure noise is sent to STT every 15s; (2) with a normal speaker at rms about 0.1 (5x the noise), all 3 bursts were merged into one 15s utterance sent at 15.6s, and the status stayed at 'Le recruteur parle...' the whole time. Regression UI: the manual question streamed (first text 3.0s, rewritten to save:false via route), export hrefs are correct, PrepSheet opens with model-select, and there were no page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/transcribe", "issue": "Echo strip uses text.replace(prompt) on the exact full prompt. A partial or slightly reworded echo of the offer text (Whisper often paraphrases or truncates prompt echoes) is not removed. Only STT_MARKER is reliably stripped. This could not be reproduced with the fixture."},
+      {"endpoint": "GET /api/live", "issue": "LIVE is one process-global dict, so concurrent streams (two tabs, or the tests) overwrite each other's mirror. Seen during testing: the popup answer went blank while another stream started. Acceptable for a single user."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "useTabListener (VAD)", "issue": "Constant background noise above about 0.009 rms is always 'voiced'. The noise floor never adapts (it only updates on non-voiced frames), so right after each flush the utterance restarts on noise and runs to the 15s cap. Result: 15s noise-only WAVs are sent to STT every 15s, which causes empty-toast spam or hallucinations that now get answered.", "selector": "[data-testid=listening-status]", "priority": "HIGH"},
+      {"component": "useTabListener (VAD)", "issue": "Relative silence detection fails for a normal speaker. st.speech decays by 10% per frame during noise frames, so after about 0.8s noise rises above speech*0.18 again and silentMs resets. With speech rms 0.1 against noise 0.02, three separate questions were merged into one 15s utterance (sent at 15.6s instead of about 3.5s). This still produces the user's 'it listens and doesn't answer' symptom, just delayed up to 15s.", "selector": "[data-testid=listening-status]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HistoryPanel header", "issues": ["'HISTORIQUE · 50' still wraps to two lines (carried over from iteration 5)."]},
+      {"screen": "PrepSheet", "issues": ["The close X is clipped at the right edge of the sheet at 1920px.", "model-select is a native <select>, not the shadcn Select."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter6_listening_fixes.py", "/app/backend/tests/test_models_vision_live.py", "/app/test_reports/pytest/pytest_results_it6.xml", "/app/test_reports/pytest/pytest_results_it6_regression.xml"],
+  "action_items": [
+    "Fix the VAD noise floor in useTabListener.js: track the floor on every frame with a min-follower, e.g. if rms < floor then floor = rms, else floor = floor*0.995 + rms*0.005 (or the min RMS over the last 2-3s), and use voiced = rms > max(threshold, floor*2.5). Then pure background noise is not voiced and does not restart an utterance after a flush.",
+    "Fix the relative silence check: compare against the utterance peak or a slow envelope (st.peak = max(st.peak, rms), no decay during silence), e.g. stillVoiced = rms > max(threshold, floor*2.5, st.peak*0.15). Update the speech envelope only on stillVoiced frames, so noise cannot keep the utterance open.",
+    "Optional: on 15s-cap flushes, skip sending when voiced energy was never well above the floor (noise-only).",
+    "Retest with the fake-audio harness /tmp/fake_audio_init.js (window.__AMP_OVERRIDE = 0.14 reproduces the merge bug)."
+  ],
+  "critical_code_review_comments": [
+    "useTabListener: st.floor starts at 0.003 and only updates when !voiced. Any noise above floor*3 = 0.009 locks the floor forever.",
+    "answer(): the retry list without an image is [None, None], so a text-only failure is retried once. That is good, but there is no delay or backoff between attempts.",
+    "usePipWindow: in the popup fallback, pip stays null, so the button never switches to 'Fermer'. Re-clicking reuses the named window, which is fine. The popup also shows no level, speaking or listening state from the main tab (listening is hard-coded to true).",
+    "transcribe: the exact-match prompt strip is fragile (see backend minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter6_listening_fixes.py (new)", "/app/backend/tests/test_models_vision_live.py (stale model assertion now includes gpt-5.6-terra/luna)"],
+  "success_rate": {"backend": "100% (43/43 incl. regression after test fix)", "frontend": "about 80%: floating window, toast and regression pass; VAD under background noise fails"},
+  "seed_data_creation": "None. All answers used save:false (API) or a route rewrite (UI). The exchange count is 151 before and after. The profile is unchanged, diffed against /tmp/profile_backup_it6.json.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Fake audio harness: /tmp/fake_audio_init.js (add_init_script). It overrides getDisplayMedia with noise at 0.02 rms plus 220Hz bursts at 1s, 5s and 9s; set window.__AMP_OVERRIDE for the burst amplitude. Mock /api/transcribe and /api/answer with page.route, and record request byte sizes ((bytes-44)/32000 = seconds). Expected after the fix: amp 0.3 and 0.14 both give 3 calls of about 2-4s each, and no call during pure noise. The user's profile and exchanges are REAL; never DELETE /api/exchanges.",
+  "rca of the issue": "Root cause of the 'je parle, ça écoute et n'envoie pas' symptom, which still happens under background noise. In onaudioprocess, voiced = rms > max(threshold, min(floor*3, threshold*2)), and the floor is only updated when !voiced. With noise at 0.02 (above 0.009), every frame is voiced, so the floor stays at 0.003. After a flush the state is inactive, the next noise frame is voiced, and a new utterance opens immediately. The new speaker-relative check (rms > st.speech*0.18) helps only briefly, because st.speech decays by 10% per frame while noise is 'voiced'. Within about 6-7 frames (about 0.8s, less than silenceMs 1.0s) noise exceeds speech*0.18 again and silentMs resets. So the utterance closes only at the 15s cap. Reproduced: speaker rms 0.1 with noise 0.02 gave one 15.1s utterance at t=15.6s for 3 questions. With no speech at all, a 15.1s noise utterance was sent every 15s. Mitigation: see action_items (min-follower floor, peak-relative silence)."
+}

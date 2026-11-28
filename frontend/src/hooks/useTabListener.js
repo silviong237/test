@@ -53,7 +53,7 @@ export function useTabListener({ onUtterance, settingsRef }) {
     proc.connect(mute);
     mute.connect(ctx.destination);
 
-    const st = { chunks: [], pre: [], active: false, silentMs: 0, voicedMs: 0, floor: 0.003, speech: 0 };
+    const st = { chunks: [], pre: [], active: false, silentMs: 0, voicedMs: 0, floor: 0.003, speech: 0, recent: [] };
     const frameMs = (FRAME / RATE) * 1000;
     const flush = () => {
       if (st.voicedMs > 400) {
@@ -74,8 +74,11 @@ export function useTabListener({ onUtterance, settingsRef }) {
       const rms = Math.sqrt(sum / data.length);
       setLevel(Math.min(1, rms * 12));
       const { threshold, silenceMs } = settingsRef.current;
-      const voiced = rms > Math.max(threshold, Math.min(st.floor * 3, threshold * 2));
-      if (!voiced) st.floor = st.floor * 0.97 + rms * 0.03;
+      // Noise floor = quietest frame of the last ~3s (speech has gaps, constant noise doesn't).
+      st.recent.push(rms);
+      if (st.recent.length > 24) st.recent.shift();
+      st.floor = Math.min(...st.recent);
+      const voiced = rms > Math.max(threshold, st.floor * 2.5);
       if (!st.active) {
         st.pre.push(data);
         if (st.pre.length > 5) st.pre.shift();
@@ -88,9 +91,9 @@ export function useTabListener({ onUtterance, settingsRef }) {
         return;
       }
       st.chunks.push(data);
-      // Silence is relative to the speaker's level so background noise doesn't keep the utterance open.
-      const stillVoiced = voiced && rms > st.speech * 0.18;
-      if (voiced) st.speech = Math.max(st.speech * 0.9 + rms * 0.1, rms * 0.5);
+      // Silence is relative to the speaker's peak so background noise doesn't keep the utterance open.
+      st.speech = Math.max(st.speech, rms);
+      const stillVoiced = voiced && rms > st.speech * 0.15;
       if (stillVoiced) {
         st.voicedMs += frameMs;
         st.silentMs = 0;

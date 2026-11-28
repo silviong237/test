@@ -8,7 +8,7 @@ export const HistoryPanel = ({ items, onClear, onPick, onNewSession }) => (
       <RotateCcw size={14} /> Nouvel entretien
     </button>
     <div className="flex items-center justify-between mb-4">
-      <span className="mono-label">Historique · {items.length}</span>
+      <span className="mono-label whitespace-nowrap">Historique · {items.length}</span>
       {items.length > 0 && (
         <div className="flex gap-1">
           <a data-testid="export-history-txt" className="icon-btn text-xs flex items-center gap-1" href={`${API}/exchanges/export?format=txt`} title="Télécharger en texte">
