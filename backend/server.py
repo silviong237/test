@@ -210,10 +210,10 @@ async def answer(req: AnswerRequest):
                     break
         except Exception as e:
             logger.error("answer failed: %s", e)
-            LIVE["streaming"] = False
             yield f"data: {json.dumps({'error': 'Génération échouée'})}\n\n"
             return
-        LIVE.update(streaming=False, updated=datetime.now(timezone.utc).isoformat())
+        finally:
+            LIVE.update(streaming=False, updated=datetime.now(timezone.utc).isoformat())
         final = full.strip()
         if req.save and final and final not in ("—", "-"):
             await db.exchanges.insert_one(Exchange(question=question, answer=final).model_dump())

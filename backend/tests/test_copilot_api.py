@@ -53,7 +53,7 @@ class TestProfile:
         r = requests.get(f"{API}/profile", timeout=15)
         assert r.status_code == 200
         d = r.json()
-        assert set(d) == {"cv", "offer", "notes", "documents"}
+        assert set(d) == {"cv", "offer", "notes", "documents", "model"}
         assert isinstance(d["documents"], list)
 
     def test_put_invalid_type(self):
@@ -63,6 +63,42 @@ class TestProfile:
 
 
 # --- Extract (PDF/DOCX/TXT) ---
+def _write_min_pdf(path, lines):
+    """Minimal valid one-page PDF with Helvetica text (no external lib)."""
+    content = "BT /F1 12 Tf 50 750 Td 16 TL " + " ".join(f"({l}) Tj T*" for l in lines) + " ET"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = "%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{o}\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    Path(path).write_bytes(out.encode("latin-1"))
+
+
+@pytest.fixture(scope="module", autouse=True)
+def extract_fixtures():
+    """(Re)create the /tmp upload fixtures if missing."""
+    from docx import Document as Docx
+    from pypdf import PdfWriter
+    if not os.path.exists("/tmp/cv.pdf"):
+        _write_min_pdf("/tmp/cv.pdf", ["Jean TEST Dupont - Ingenieur logiciel", "Experience : 3 ans de Python et FastAPI chez Exemple SA",
+                                       "Formation : Master informatique, Universite de Test", "Competences : Python, SQL, Docker, React, MongoDB",
+                                       "Langues : francais natif, anglais courant B2, espagnol notions", "Centres d'interet : course a pied, echecs, photographie"])
+    Path("/tmp/test_notes.txt").write_text("J'ai une voiture et le permis B.", encoding="utf-8")
+    Path("/tmp/bad.exe").write_bytes(b"MZ\x00\x00binary")
+    Path("/tmp/empty.txt").write_text("   ")
+    Path("/tmp/big.txt").write_bytes(b"a" * (16 * 1024 * 1024))
+    doc = Docx()
+    doc.add_paragraph("Projet de deep learning avec PyTorch pour la classification d'images.")
+    doc.save("/tmp/test_doc.docx")
+    yield
+
+
 class TestExtract:
     def _post(self, path, name):
         with open(path, "rb") as f:

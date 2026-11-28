@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 4: tested model selection, screen vision, /api/live and the Souffleur Edge extension. Backend: 30/30 pytest pass (28 in the full run, plus the 2 profile tests after fixing a stale test; the STT load tests were deselected). Every model streams after a PUT of the profile model, and the profile was restored byte-exact each time. TTFT: claude-sonnet-5-5 (default) 2.3s, gpt-6-luna 1.2s, gpt-5.5 1.5s, claude-opus-5-5 3.5s. An unknown model falls back to Sonnet. Vision works: a JPEG data URL of a 'palindrome' exercise gave an answer with def palindrome(s): return s == s[::-1] and 'kayak'. An invalid base64 screenshot returns an SSE error, not a 500. /api/live has {question, answer, streaming, updated}, shows streaming=true with a partial answer during generation, and its final answer equals the streamed text. The zip is served 200 application/zip, has all 5 files, the backend URL is baked in, and content.js matches the source. Frontend (profile PUT mocked, answers forced to save:false, getDisplayMedia faked with a canvas showing SQL exercise text): see-screen-toggle defaults ON and toggles. ask-screen-btn is hidden before listening, visible while listening and hidden after stop; clicking it sent a screenshot and the answer solved the on-screen SQL exercise (COUNT/GROUP BY on orders). With the toggle ON, a manual question attaches a screenshot; with it OFF, screenshot is null. open-extension-btn opens extension-dialog; download-extension-link has href /souffleur-extension.zip and downloads souffleur-extension.zip. open-overlay-btn is present. PrepSheet model-select has the 4 options and the PUT payload contains model gpt-6-luna; Tout vider keeps the model. History pick works and there were no page errors. Extension loaded for real in Chrome 156 (--load-extension, headless=new) on example.com: the shadow-DOM bubble appears, the dot turns live/amber while streaming then on/green, and the question and answer mirror /api/live. A+/A- give 15→16→14px, ◐-/◐+ give 0.68→0.88, drag moves the bubble (272,16)→(72,266), Alt+S hides/shows, × hides, and position and font persist across a reload. The profile is unchanged and there are still 141 exchanges.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/live", "issue": "Public and unauthenticated: anyone with the preview URL can read the user's live interview question and answer. Also process-global: any /api/answer call (including save:false tests) overwrites it, and it would break with more than one worker."},
+      {"endpoint": "POST /api/answer", "issue": "If the client aborts mid-stream (new question or navigation), the generator is cancelled before LIVE.streaming is reset, so it can stay true. The bubble then shows the amber 'live' dot indefinitely. Use try/finally in gen() to set streaming=False."},
+      {"endpoint": "PUT /api/profile", "issue": "model accepts any string (no Literal validation). The backend silently falls back to Sonnet, but the UI select would then show nothing matching."},
+      {"endpoint": "POST /api/answer", "issue": "Invalid screenshot data is not validated (no 400); it surfaces only as a generic 'Génération échouée' SSE error."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PrepSheet", "issues": ["model-select is a native <select>, not a shadcn Select, so it is inconsistent with the rest of the dark UI (dropdown options are drawn by the OS)."]},
+      {"screen": "ControlBar", "issues": ["The see-screen-toggle ON (see-on) and OFF states look very similar. Consider a stronger visual cue, such as an amber border or fill when ON."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_models_vision_live.py", "/app/backend/tests/test_copilot_api.py", "/app/test_reports/pytest/pytest_results.xml", "/tmp/ext_test.py"],
+  "action_items": [
+    "Wrap the body of gen() in /api/answer in try/finally so LIVE['streaming']=False even when the client disconnects",
+    "Extension content.js: poll only when document.visibilityState==='visible' (or poll once in background and broadcast). Today every open tab in Edge polls the backend twice a second because the content script matches <all_urls>",
+    "Extension: clamp the saved drag position to the viewport (window.innerWidth/innerHeight) so the bubble cannot be stranded off-screen after a resize or monitor change",
+    "Optional: validate Profile.model as a Literal of the 4 models; consider protecting /api/live (shared secret baked into the extension)",
+    "Optional: use a shadcn Select for model-select and make the see-screen ON state more visible"
+  ],
+  "critical_code_review_comments": [
+    "content.js: setInterval(poll, 500) runs in every top-level tab of every site because of <all_urls>. That adds backend load and wakes the service worker constantly. Gate it on visibility, or restrict matches to teams.microsoft.com / teams.live.com with an opt-in for other sites.",
+    "content.js: the Alt+S listener is on the top window only. When focus is inside a cross-origin iframe in Teams, the shortcut will not fire. Consider chrome.commands (manifest 'commands') for a global extension shortcut.",
+    "content.js: the opacity steps produce float drift (0.6800000000000001); cosmetic only.",
+    "Copilot.jsx: when seeScreen is ON, every question sends a 1280px JPEG of about 100-200KB. Vision TTFT stayed low (~1s on Sonnet), so this is fine for now.",
+    "/api/profile/reset and DELETE /api/exchanges remain destructive and unauthenticated (carried over from iteration 3)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_models_vision_live.py (new: 10 tests covering model switch with exact restore, vision, invalid screenshot, live, and the zip)",
+    "/app/backend/tests/test_copilot_api.py (extract fixtures are now self-generated by an autouse module fixture with a minimal built-in PDF writer; the profile keys assertion now includes 'model')"
+  ],
+  "success_rate": {"backend": "100% (30/30)", "frontend": "100% of requested flows, extension included"},
+  "seed_data_creation": "None persisted. The profile was backed up to /tmp/profile_backup_it4.json, changed temporarily by the model tests, and verified identical afterwards. All answers used save:false. The exchange count is unchanged (141). The in-memory LIVE state was last set to a 'TEST_ext:' question and is overwritten by the next real answer.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `pytest /app/backend/tests -n 0 -k 'not ten_sequential and not five_concurrent'`. Extension e2e: unzip the served zip to /tmp/zipchk and run /tmp/pwvenv/bin/python /tmp/ext_test.py. It uses a separate venv with playwright and /usr/bin/google-chrome with --headless=new --load-extension; the browser_automation tool cannot load extensions. To fake screen share in the UI, use add_init_script to override navigator.mediaDevices.getDisplayMedia with a canvas captureStream plus a silent oscillator audio track. The profile holds REAL data (Silvio Ngougni / Colombus Consulting): always back it up and restore it fully, since PUT is a full replace.",
+  "test_credentials": "No auth in the app."
+}
