@@ -1,8 +1,12 @@
-import { Download, Trash2 } from "lucide-react";
+import { Download, Trash2, RotateCcw } from "lucide-react";
 import { API } from "@/lib/api";
 
-export const HistoryPanel = ({ items, onClear, onPick }) => (
+export const HistoryPanel = ({ items, onClear, onPick, onNewSession }) => (
   <aside data-testid="history-panel" className="history">
+    <button data-testid="new-session-btn" className="ghost-btn w-full justify-center mb-4 !text-xs" onClick={onNewSession}
+      title="L'IA repart de zéro pour la cohérence, l'historique est conservé">
+      <RotateCcw size={14} /> Nouvel entretien
+    </button>
     <div className="flex items-center justify-between mb-4">
       <span className="mono-label">Historique · {items.length}</span>
       {items.length > 0 && (

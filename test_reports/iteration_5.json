@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 5: tested the default model (gpt-5.6-terra), TTFT, coherence through history injection, history export (txt/docx) and the HistoryPanel/PrepSheet UI. Backend: 9/9 new pytest pass (tests/test_coherence_export.py) and 18/18 regression pass in test_copilot_api.py (load tests deselected). The profile model is gpt-5.6-terra. Terra TTFT was 2.38s cold, then 0.87s and 0.77s. Other models via PUT with exact restore: luna 0.69s, sonnet-5-5 0.82s, gpt-6-luna 1.32s; a bogus model falls back to terra (0.91s). Coherence: 'Vous étiez combien dans l'équipe chez Atos ?' got 'On était six sur le projet...', and 'Rappelez-moi, vous étiez combien déjà...' got 'On était six...' with the same breakdown. No refusal phrases. An extra LLM chain (which LLM, then which vector DB, then 'rappelez-moi le modèle') stayed consistent: Azure OpenAI GPT-4o, FAISS, GPT-4o. Export: txt is text/plain with an attachment entretien-YYYY-MM-DD.txt, one block per exchange (149 = DB count) in chronological order. docx is valid (python-docx opens it, 149 'Recruteur :' paragraphs). format defaults to txt; pdf, TXT and txt2 return 422. Frontend: export-history-txt and export-history-docx have the correct absolute hrefs, and clicking them downloads entretien-2026-11-28.txt and .docx. clear-history-btn is present (not clicked). model-select defaults to terra and lists all 6 options in order. Selecting luna and saving sends model=gpt-5.6-luna (PUT mocked). A manual question streamed its first text in about 0.9s with a good answer. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/answer (history)", "issue": "The history window is all exchanges from the last 3h (up to 30), with no notion of an interview session. Two interviews on the same afternoon would mix facts. The user's real history from 5 minutes before testing also includes meta-comments saved as recruiter questions ('c'est beaucoup trop lent', 'peut-être tu n'as pas la réponse') and old refusal answers ('je ne vous donne pas de chiffre'). These are injected as 'facts' under the COHÉRENCE ABSOLUE rule. It did not break the test (the model still answered 'six'), but it is a risk. Suggest a 'Nouvel entretien' marker or session id, so the window starts there without deleting anything."},
+      {"endpoint": "GET /api/exchanges/export", "issue": "to_list(5000) silently truncates beyond 5000 exchanges. The export endpoint is unauthenticated, like the rest of the app."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HistoryPanel header", "issues": ["With the TXT/Word buttons added, the 'HISTORIQUE · 50' label wraps to two lines ('HISTORIQUE ·' / '50') at 1920px. Add whitespace-nowrap or shrink the buttons.", "The counter shows 50 (the list limit) while the export contains all 149 exchanges, which may confuse the user."]},
+      {"screen": "PrepSheet model-select", "issues": ["Two options are both labelled 'le plus rapide' (gpt-5.6-luna 'Éclair — le plus rapide' and 'GPT 6 Luna — le plus rapide'). Measured: luna 0.69s vs gpt-6-luna 1.32s, so the GPT 6 Luna label is misleading."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_coherence_export.py", "/app/backend/tests/test_copilot_api.py", "/app/test_reports/pytest/pytest_results_it5.xml"],
+  "action_items": [
+    "Fix the HistoryPanel header wrap (whitespace-nowrap on the label)",
+    "Fix the duplicate 'le plus rapide' labels in the PrepSheet MODELS list",
+    "Optional: add an interview-session boundary ('Nouvel entretien') for history injection instead of a fixed 3h window, and avoid injecting refusals or meta-comments as facts"
+  ],
+  "critical_code_review_comments": [
+    "answer(): history only contains exchanges saved with save:true. That is fine for the real UI, but the overlay and tests with save:false won't feed coherence.",
+    "30 exchanges of full answers plus the CV/offer/docs make a large prompt. TTFT is still under 1s with terra, but watch it with long documents.",
+    "Destructive unauthenticated endpoints (DELETE /api/exchanges, /api/profile/reset) remain, carried over."
+  ],
+  "updated_files": ["/app/backend/tests/test_coherence_export.py (new)"],
+  "success_rate": {"backend": "100% (27/27)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None persisted. Coherence exchanges were deleted by exact question text in Mongo; the module fixture plus /tmp/coh2.py deleted 3 TEST_COH rows. The exchange count is 149 before and after. The profile was backed up to /tmp/profile_backup_it5.json, restored exactly after the model tests, and the UI PUT was mocked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `pytest /app/backend/tests -n 0 -k 'not ten_sequential and not five_concurrent'`. test_coherence_export.py saves 2 exchanges and deletes them by exact question text in its module teardown. The user is actively using the app (real exchanges are minutes old). Never call DELETE /api/exchanges. The profile is REAL (Silvio Ngougni / Colombus Consulting) and PUT is a full replace, so back it up and restore it.",
+  "test_credentials": "No auth in the app."
+}

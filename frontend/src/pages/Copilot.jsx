@@ -132,6 +132,15 @@ export default function Copilot() {
     setHistory([]);
   };
 
+  const newSession = async () => {
+    await axios.post(`${API}/session/new`);
+    contextRef.current = [];
+    lastAskRef.current = { q: "", at: 0 };
+    setQuestion("");
+    setAnswer("");
+    toast.success("Nouvel entretien : l'IA repart de zéro (historique conservé)");
+  };
+
   const silent = answer.trim() === "—";
 
   return (
@@ -195,7 +204,7 @@ export default function Copilot() {
             <button data-testid="manual-question-submit" type="submit" className="icon-btn"><Send size={16} /></button>
           </form>
         </section>
-        <HistoryPanel items={history} onClear={clearHistory} onPick={(e) => { setQuestion(e.question); setAnswer(e.answer); }} />
+        <HistoryPanel items={history} onClear={clearHistory} onNewSession={newSession} onPick={(e) => { setQuestion(e.question); setAnswer(e.answer); }} />
       </main>
     </div>
   );

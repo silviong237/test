@@ -184,6 +184,9 @@ async def answer(req: AnswerRequest):
         raise HTTPException(status_code=400, detail="Question vide")
     profile = await get_profile_doc()
     since = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    session = await db.settings.find_one({"_id": "session"})
+    if session and session["started_at"] > since:
+        since = session["started_at"]
     recent = await db.exchanges.find({"created_at": {"$gte": since}}, {"_id": 0}).sort("created_at", -1).limit(30).to_list(30)
     history = "\n".join(f"Recruteur : {e['question']}\nCandidat : {e['answer']}" for e in reversed(recent))
     ctx = "\n".join(req.context[-3:])
@@ -228,6 +231,14 @@ async def answer(req: AnswerRequest):
 @api.get("/live")
 async def live():
     return LIVE
+
+
+@api.post("/session/new")
+async def new_session():
+    started = datetime.now(timezone.utc).isoformat()
+    await db.settings.update_one({"_id": "session"}, {"$set": {"started_at": started}}, upsert=True)
+    LIVE.update(question="", answer="", streaming=False, updated=started)
+    return {"started_at": started}
 
 
 @api.get("/exchanges/export")
