@@ -17,11 +17,11 @@ export async function transcribe(blob, attempts = 3) {
   }
 }
 
-export async function streamAnswer({ question, context, screenshot, signal, onDelta }) {
+export async function streamAnswer({ question, context, screenshot, mode, previous, signal, onDelta }) {
   const res = await fetch(`${API}/answer`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, context, screenshot }),
+    body: JSON.stringify({ question, context, screenshot, mode, previous }),
     signal,
   });
   if (!res.ok) throw new Error("answer failed");

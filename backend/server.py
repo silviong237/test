@@ -20,7 +20,7 @@ from starlette.middleware.cors import CORSMiddleware
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone, ImageContent
 from emergentintegrations.llm.openai import OpenAISpeechToText
 
-from defaults import SYSTEM_TEMPLATE
+from defaults import SYSTEM_TEMPLATE, REVISE_MODES
 from docreader import extract_text
 
 ROOT_DIR = Path(__file__).parent
@@ -90,6 +90,8 @@ class AnswerRequest(BaseModel):
     question: str
     context: List[str] = []
     save: bool = True
+    mode: Optional[str] = None
+    previous: Optional[str] = None
     screenshot: Optional[str] = None
 
 
@@ -196,6 +198,11 @@ async def answer(req: AnswerRequest):
     prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
               f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
               f"Le recruteur dit maintenant : « {question} »{screen_note}\n\nRéponse orale du candidat :")
+    revise = req.mode in REVISE_MODES and bool(req.previous)
+    if revise:
+        prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
+                  f"Question du recruteur : « {question} »\nRéponse actuelle du candidat : « {req.previous} »\n\n"
+                  f"{REVISE_MODES[req.mode]}\n\nNouvelle réponse orale du candidat :")
     model = profile.model if profile.model in MODELS else "gpt-5.6-terra"
     images = [ImageContent(image_base64=req.screenshot.split(",")[-1])] if req.screenshot else None
 
@@ -229,7 +236,11 @@ async def answer(req: AnswerRequest):
             LIVE.update(streaming=False, updated=datetime.now(timezone.utc).isoformat())
         final = full.strip()
         if req.save and final and final not in ("—", "-"):
-            await db.exchanges.insert_one(Exchange(question=question, answer=final).model_dump())
+            latest = await db.exchanges.find_one({"question": question}, sort=[("created_at", -1)]) if revise else None
+            if latest:
+                await db.exchanges.update_one({"_id": latest["_id"]}, {"$set": {"answer": final}})
+            else:
+                await db.exchanges.insert_one(Exchange(question=question, answer=final).model_dump())
         yield f"data: {json.dumps({'done': True})}\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream",

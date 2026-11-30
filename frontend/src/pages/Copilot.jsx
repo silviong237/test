@@ -10,6 +10,7 @@ import { PrepSheet } from "@/components/PrepSheet";
 import { Overlay } from "@/components/Overlay";
 import { usePipWindow } from "@/hooks/usePipWindow";
 import { ExtensionDialog } from "@/components/ExtensionDialog";
+import { ReviseBar } from "@/components/ReviseBar";
 import { FileText, PictureInPicture2, Layers } from "lucide-react";
 
 const SOURCE_HINTS = {
@@ -51,6 +52,24 @@ export default function Copilot() {
   }, []);
   const offerTitle = (profile?.offer || "").split("\n").find((l) => l.trim())?.slice(0, 80);
   const needsPrep = profile && !profile.cv.trim();
+
+  const revise = async (mode) => {
+    if (!question || !answer.trim() || busy) return;
+    const previous = answer;
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setAnswer("");
+    setBusy(true);
+    try {
+      await streamAnswer({ question, mode, previous, signal: ctrl.signal, onDelta: (d) => setAnswer((a) => a + d) });
+      loadHistory();
+    } catch (e) {
+      if (e.name !== "AbortError") { toast.error("Impossible de retravailler la réponse"); setAnswer(previous); }
+    } finally {
+      if (abortRef.current === ctrl) setBusy(false);
+    }
+  };
 
   const ask = useCallback(async (q, forceScreen = false) => {
     abortRef.current?.abort();
@@ -198,6 +217,7 @@ export default function Copilot() {
                 : <span className="placeholder">Lance l'écoute, partage ton écran ou ton onglet avec l'audio, et la réponse apparaîtra ici en quelques secondes.</span>))}
             {busy && <span className="caret" />}
           </div>
+          {question && answer.trim() && !busy && !silent && <ReviseBar onRevise={revise} />}
           <form onSubmit={submitTyped} className="typed-form">
             <input
               data-testid="manual-question-input"

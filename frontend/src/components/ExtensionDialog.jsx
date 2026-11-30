@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 const STEPS = [
   "Télécharge le fichier ci-dessous puis décompresse-le (clic droit → Extraire tout).",
   "Dans Edge, ouvre edge://extensions et active « Mode développeur » (en bas à gauche).",
-  "Clique sur « Charger l'extension décompressée » et choisis le dossier « souffleur-extension ».",
+  "Clique sur « Charger l'extension décompressée » et choisis le dossier « souffleur-extension » (celui qui contient directement le fichier manifest.json).",
   "Ouvre Teams dans Edge (ou n'importe quelle page) : la bulle « Souffleur » apparaît en haut. Alt+S pour la masquer ou l'afficher.",
   "Garde cette page ouverte dans un autre onglet avec l'écoute lancée : chaque réponse s'affiche en direct dans la bulle.",
 ];

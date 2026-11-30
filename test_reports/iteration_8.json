@@ -1,0 +1,27 @@
+{
+  "summary": "Retest of the useTabListener VAD fix and the Copilot.jsx merge rule, frontend only. Harness /tmp/fake_audio_v7.js (plus v8, which also exposes window.__ac). /api/transcribe and /api/answer were mocked with page.route. Iteration 7 HIGH bug FIXED: long modulated questions now produce one call each, with the whole question and nothing dropped. 6s with noise 0.02: 1 call at 8.27s, 7.55s of audio (6s speech + 0.64s pre-roll + about 1s silence). 10s with noise: 1 call at 12.58s, 11.64s of audio. 6s quiet room: 1 call at 8.21s, 7.55s. 10s quiet room: 1 call at 12.12s, 11.64s. 10s with noise and mod 0.2: 1 call, 11.52s. Iteration 7 scenarios a-d all PASS: (a) 14s of noise only gave 0 calls; (b) three bursts with noise gave 3 separate calls at 3.75/7.85/11.82s, about 3.1s of audio each; (c) loud gave 3 calls; (d) quiet modulated gave 3 calls. Merge PASS: 'Question 1 ?' and 'Question 2 ?' 4s apart were shown separately. They were also shown separately when about 3.2s apart, so the '?' rule works. 'Pouvez-vous me parler' then 'de votre projet ?' about 3.2s apart merged to 'Pouvez-vous me parler de votre projet ?', and the answer request had context [] (the fragment was removed correctly). The same fragments about 5s apart were not merged. Regression PASS: with documentPictureInPicture deleted, open-overlay-btn opened the /?overlay=1 popup with overlay-window. A manual question streamed a real answer (save:false through a route rewrite), first text at 1.6s, and the popup's overlay-answer mirrored it. No page errors. One MINOR edge case: speech longer than 15s is split by the 15s cap. Both parts are sent (15.1s + 6.5s for a 20s question, nothing lost), but they are NOT merged, because they arrive about 6.5s apart, which is more than 3.5s. So part 1 gets its own answer and part 2 is shown alone.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Speech over 15s (useTabListener 15s cap + Copilot merge)", "issue": "A 20s continuous question gave 2 calls (15.1s at 16.2s, then 6.5s at 22.8s). Nothing was dropped, but the second fragment arrives more than 3.5s after the first transcript, so canMerge is false. The question shows only '« partie deux ? »', and part 1 was already answered by itself. Minor: interview questions rarely run more than 15s without a 1s pause.", "affected_selectors": ["[data-testid=current-question]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/tmp/fake_audio_v7.js", "/tmp/fake_audio_v8.js"],
+  "action_items": [
+    "Optional/minor: when flush() is triggered by the 15s cap, mark the utterance as 'continued' (e.g. pass a flag to onUtterance). In Copilot, always merge the next fragment with it regardless of the 3.5s or '?' rule, or measure the 3.5s from the end of the previous audio, not from when its transcript returned."
+  ],
+  "critical_code_review_comments": [
+    "Copilot.jsx merge: 'last.at' is the time the previous transcript was received. Fragments of one long speech (cap split) arrive about 15s apart and never merge.",
+    "When fragments merge, the first partial fragment has already triggered ask() with an LLM call. It is aborted or replaced, but it is wasted, and the first answer flashes on screen briefly.",
+    "Without page.goto after add_init_script, the browser's fake media device is used (continuous beeps). Future testers must navigate after adding the harness."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped", "frontend": "100% of requested scenarios (5/5 long-speech, 4/4 iteration 7 scenarios, 4/4 merge, 2/2 regressions); 1 minor edge case (more than 15s) noted"},
+  "seed_data_creation": "None. Transcribe and answer were mocked. The real manual question used save:false through a route rewrite, so no history entry was created. A new history entry 'Quelle sont tes motivations à postuler chez nous?' appeared during the session; it is not from the tests (likely the user's real usage).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /tmp/fake_audio_v8.js: add_init_script, then page.goto (required), then page.evaluate('window.__CFG={noise,amp,mod,bursts:[[start,dur]]}'), then click start-listening-btn. Approximate audio seconds = (multipart_bytes - 344)/32000. Mock /api/answer with SSE 'data: {\"delta\":\"...\"}\\n\\n'. Note that bursts with a gap of about 1.1s may or may not split at silenceMs 1000; use gaps of 1.6s or more for deterministic splits.",
+  "rca of the issue": "The iteration 7 bug is fixed by updating st.recent/floor only while !st.active (lines 78-82), so the floor no longer climbs to the speech level during long utterances."
+}
