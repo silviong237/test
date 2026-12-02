@@ -193,7 +193,9 @@ async def answer(req: AnswerRequest):
     history = "\n".join(f"Recruteur : {e['question']}\nCandidat : {e['answer']}" for e in reversed(recent))
     ctx = "\n".join(req.context[-3:])
     screen_note = ("\n\nUne capture de l'écran partagé est jointe : si la question porte sur ce qui est affiché "
-                   "(exercice, code, schéma, question écrite, slide), appuie-toi dessus. Sinon ignore-la."
+                   "(exercice, test, QCM, code, schéma, question écrite, slide), appuie-toi dessus et donne directement la réponse "
+                   "avec une courte justification. Ne décris jamais d'action (pas de « je vais faire défiler », « je vais regarder ») : "
+                   "si une partie est coupée, réponds au mieux avec ce qui est visible. Sinon ignore la capture."
                    if req.screenshot else "")
     prompt = (f"Échanges précédents de l'entretien :\n{history or '(début de l’entretien)'}\n\n"
               f"Ce qui vient d'être dit juste avant :\n{ctx or '(rien)'}\n\n"
@@ -229,6 +231,9 @@ async def answer(req: AnswerRequest):
                     break
                 except Exception as e:
                     logger.error("answer failed (attempt %d): %s", attempt + 1, e)
+                    if "Budget has been exceeded" in str(e):
+                        yield f"data: {json.dumps({'error': 'BUDGET'})}\n\n"
+                        return
                     if full or attempt == 1:
                         yield f"data: {json.dumps({'error': 'Génération échouée'})}\n\n"
                         return

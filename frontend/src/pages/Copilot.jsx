@@ -85,7 +85,9 @@ export default function Copilot() {
       await streamAnswer({ question: q, context, screenshot, signal: ctrl.signal, onDelta: (d) => setAnswer((a) => a + d) });
       loadHistory();
     } catch (e) {
-      if (e.name !== "AbortError") toast.error("Impossible de générer la réponse");
+      if (e.name !== "AbortError") toast.error(e.message === "BUDGET"
+        ? "Crédit IA épuisé : recharge ta clé universelle (Profil → Universal Key → Add Balance)"
+        : "Impossible de générer la réponse", { id: "answer-error", duration: 8000 });
     } finally {
       if (abortRef.current === ctrl) setBusy(false);
     }
